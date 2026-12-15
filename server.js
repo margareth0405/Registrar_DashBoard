@@ -8,6 +8,7 @@ const assets = new Map([
   ['/import-worker.js','public/import-worker.js'],['/import-data.js','public/import-data.js'],
   ['/xlsx.js','node_modules/@e965/xlsx/dist/xlsx.full.min.js'],
   ['/csv.js','node_modules/papaparse/papaparse.min.js'],
+  ['/search-filter.js','public/search-filter.js'],
   ['/theme.js','public/theme.js'],
   ['/app.js','public/app.js'],['/analytics.js','public/analytics.js']
 ])

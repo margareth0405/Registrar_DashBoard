@@ -1,4 +1,5 @@
-﻿import {months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
+﻿import {searchable} from './search-filter.js'
+import {months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
   distribution,scholar,programRows,enrolled,graduated} from './analytics.js'
 
 const $=selector=>document.querySelector(selector)
@@ -22,7 +23,7 @@ const fixed={
 }
 const labels={...fields,startMonth:'Start month',startYear:'Start year',graduationMonth:'Graduation month',graduationYear:'Graduation year',venue:'Training venue',completion:'Enrollment outcome',population:'Population',method:'Counting method',mode:'Delivery mode',course:'Course',
   sex:'Sex',status:'Scholarship status',program:'Scholarship program'}
-const controls={}
+const controls={},searchControls={}
 for(const [index,name] of pages.entries()){
   const tab=node('button',name)
   tab.onclick=()=>{page=index;render();window.scrollTo(0,0)}
@@ -39,6 +40,7 @@ for(const field of Object.keys(filters)){
     label.firstChild.remove()
     $(field.startsWith('start')?'#startPeriod':'#graduationPeriod').append(label)
   }else $('#filters').append(label)
+  searchControls[field]=searchable(control,labels[field])
 }
 const reset=node('button','Reset filters')
 reset.onclick=()=>{
@@ -307,6 +309,7 @@ function render(){
     b.classList.toggle('active',i===page)
     b.setAttribute('aria-pressed',String(i===page))
   })
+  for(const control of Object.values(searchControls))control.sync()
   exportButton.disabled=!rows.length
   exportView=[]
   const note=$('#dateNote')

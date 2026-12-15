@@ -62,3 +62,21 @@ export function readFileData(name,buffer,parser){
   if(!sheets.length)throw Error('No trainee data found. Include column headings such as ULI, Sex or Training Status and at least one data row.')
   return sheets
 }
+
+export function exportRecords(format,records,columns,parser){
+  if(!records.length||!columns.length)throw Error('No records to export.')
+  const values=[columns.map(field=>fields[field]),
+    ...records.map(row=>columns.map(field=>String(row[field]??'')))]
+  if(format==='csv'){
+    // Quote delimiters and prevent spreadsheet programs interpreting input as formulas.
+    const csv=parser.unparse(values,{newline:'\r\n',escapeFormulae:/^[=+@\-\t\r\n]/})
+    return new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})
+  }
+  const book=parser.utils.book_new()
+  const sheet=parser.utils.aoa_to_sheet(values)
+  sheet['!cols']=columns.map((_,i)=>({wch:Math.min(56,Math.max(15,...values.slice(0,150).map(row=>row[i].length+3)))}))
+  sheet['!autofilter']={ref:sheet['!ref']}
+  parser.utils.book_append_sheet(book,sheet,'Sheet1')
+  const bytes=parser.write(book,{type:'array',bookType:'xlsx',compression:true})
+  return new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}

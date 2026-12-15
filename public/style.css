@@ -93,7 +93,7 @@ nav button{text-align:center;padding:9px 6px}
 #live:hover,#refresh:hover{box-shadow:inset 0 0 0 1px var(--accent)}
 #local:not([hidden])+#importError:empty+#last{margin-top:8px}
 #file[hidden]{display:none}
-@media(max-width:540px){.buttons{justify-content:flex-start}#import{margin-left:auto}}
+@media(max-width:540px){.buttons{justify-content:flex-start}.file-actions{margin-left:auto}}
 #filters label[hidden]{display:none}
 .legend li{padding:0}
 .legend button{display:flex;align-items:center;gap:9px;width:100%;background:transparent;color:var(--muted);font-size:13px;font-weight:500;text-align:left;padding:9px 5px;overflow-wrap:anywhere}
@@ -105,3 +105,11 @@ nav button{text-align:center;padding:9px 6px}
 #activeFilters button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
 .plot{overflow:hidden;min-width:0}
 .plot canvas{max-width:100%}
+.file-actions{display:flex;gap:6px}
+#export,#cancelExport{background:var(--tint);color:var(--accent)}
+#export:enabled:hover,#cancelExport:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+#exportDialog{background:var(--surface);color:var(--navy);width:min(420px,94vw);padding:24px;border:1px solid var(--edge);border-radius:16px;box-shadow:0 18px 60px #06163240}
+#exportDialog::backdrop{background:#05132e88}
+#exportDialog label{margin:16px 0}
+#exportDialog .buttons{justify-content:flex-end;margin-top:20px}
+#exportSource{overflow-wrap:anywhere}

@@ -204,6 +204,59 @@ function scholarships(list,hasEnrollment){
   dist(grid,'Scholars by delivery mode',scholars,'mode')
   dist(grid,'Non-scholars by delivery mode',nonScholars,'mode')
 }
+let exportView=[],exportSnapshot,exportWorker
+const exportButton=$('#export'),exportDialog=$('#exportDialog'),download=$('#download')
+const exportScope=$('#exportScope'),exportFormat=$('#exportFormat')
+exportButton.onclick=()=>{
+  if(locked||!rows.length)return
+  // Pin the records and column list while Google Sheets continues syncing.
+  exportSnapshot={filtered:exportView,all:rows,columns:Object.keys(fields).filter(available)}
+  $('#exportSource').textContent=localSheets?$('#filename').textContent+' / '+worksheet.selectedOptions[0].textContent:'Google Sheets / Sheet1'
+  exportScope.options[0].textContent='Current view ('+exportView.length+')'
+  exportScope.options[0].disabled=!exportView.length
+  exportScope.options[1].textContent='Entire worksheet ('+rows.length+')'
+  exportScope.value=exportView.length?'filtered':'all'
+  $('#exportError').textContent=''
+  exportDialog.showModal()
+}
+function stopExport(){
+  exportWorker?.terminate()
+  exportWorker=null
+  download.disabled=exportFormat.disabled=exportScope.disabled=false
+  download.textContent='Download'
+}
+$('#cancelExport').onclick=()=>exportDialog.close()
+exportDialog.onclose=()=>{stopExport();exportSnapshot=null}
+download.onclick=()=>{
+  if(locked||!exportSnapshot||exportWorker)return
+  const format=exportFormat.value,scope=exportScope.value
+  const records=exportSnapshot[scope].map(row=>row.raw)
+  $('#exportError').textContent=''
+  download.disabled=exportFormat.disabled=exportScope.disabled=true
+  download.textContent='Preparing...'
+  function fail(){
+    stopExport()
+    $('#exportError').textContent='Could not create the file. Try fewer records or another format.'
+  }
+  try{
+    exportWorker=new Worker('/import-worker.js')
+    exportWorker.onerror=fail
+    exportWorker.onmessage=({data})=>{
+      if(locked||!exportDialog.open)return
+      if(!data.blob)return fail()
+      const link=document.createElement('a')
+      const url=URL.createObjectURL(data.blob)
+      link.href=url
+      link.download='Registrar-'+scope+'-'+new Date().toISOString().slice(0,10)+'.'+format
+      exportDialog.append(link)
+      link.click()
+      link.remove()
+      setTimeout(()=>URL.revokeObjectURL(url),30000)
+      exportDialog.close()
+    }
+    exportWorker.postMessage({action:'export',format,records,columns:exportSnapshot.columns})
+  }catch{fail()}
+}
 function render(){
   if(locked)return
   charts.forEach(c=>c.destroy())
@@ -214,6 +267,8 @@ function render(){
     b.classList.toggle('active',i===page)
     b.setAttribute('aria-pressed',String(i===page))
   })
+  exportButton.disabled=!rows.length
+  exportView=[]
   if(previous===undefined)return
   unique=!!filters.method
   unit=unique?'unique trainees':'training records'
@@ -221,7 +276,8 @@ function render(){
   const {base,selected,aid}=select(rows,filters)
   const hasEnrollment=rows.some(enrolled)
   const scholarshipRows=hasEnrollment?aid:selected
-  $('#scope').textContent=count(page===2?scholarshipRows:selected,unique)+' '+unit+
+  exportView=page===2?scholarshipRows:selected
+  $('#scope').textContent=count(exportView,unique)+' '+unit+
     (page===2?(hasEnrollment?' \u00b7 Enrolled only':' \u00b7 All selected applicants'):'')+
     ' \u00b7 Select a slice or label to filter.'
   if(selected.length){
@@ -355,6 +411,7 @@ async function sync(){
 refresh.onclick=sync
 async function lock(){
   locked=true
+  stopExport()
   worker?.terminate()
   clearTimeout(timer)
   document.body.replaceChildren(node('p','Locking\u2026'))

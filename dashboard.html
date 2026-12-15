@@ -13,7 +13,10 @@
 </aside>
 <main>
 <header><div><div class="eyebrow">Trainee monitoring</div><h1>Overview</h1></div>
-<div class="buttons"><div class="theme" role="group" aria-label="Appearance"></div><button id="import" type="button">Import Excel / CSV</button>
+<div class="buttons"><div class="theme" role="group" aria-label="Appearance"></div><div class="file-actions">
+<button id="import" type="button" title="Import Excel or CSV">Import</button>
+<button id="export" type="button" aria-haspopup="dialog" disabled>Export</button>
+</div>
 <input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
 <span id="state" role="status">Loading…</span><button id="refresh">↻ Refresh Data</button></div></header>
 <div id="local" hidden>
@@ -29,6 +32,15 @@
 <p id="scope"></p>
 <div id="content" aria-live="off">Loading trainee records…</div>
 </main>
+<dialog id="exportDialog" aria-labelledby="exportTitle">
+<h2 id="exportTitle">Export training records</h2>
+<p id="exportSource"></p>
+<label>Records<select id="exportScope"><option value="filtered"></option><option value="all"></option></select></label>
+<label>File format<select id="exportFormat"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></label>
+<p>Each training record gets its own row, even when charts count unique trainees. Only recognized dashboard columns are included.</p>
+<p id="exportError" role="alert"></p>
+<div class="buttons"><button id="cancelExport">Cancel</button><button id="download">Download</button></div>
+</dialog>
 <script src="/chart.js"></script>
 <script type="module" src="/app.js"></script>
 </html>

@@ -55,6 +55,10 @@ Choose a worksheet beside the filename if the workbook contains multiple visible
 
 Import runs in this browser tab. It pauses automatic Sheets updates and resets filters. A failed import keeps the previous view. Select **Back to Google Sheets** or reload to discard the local data and resume live updates. No spreadsheet file is uploaded or written to Google Sheets.
 
+## Export Excel or CSV
+
+Select **Export** beside **Import**. Choose the current view or every record in the active worksheet, then choose Excel or CSV and select **Download**. The counts show training rows, including repeat enrollments. The current view respects active filters and the Scholarships page's enrollment scope. Downloads include recognized columns only. Excel keeps identifiers as text. CSV readers may automatically convert numbers, so import ULI as text when opening a CSV in Excel. Formula-like CSV values are prefixed with an apostrophe. Files are created in the browser.
+
 ## Local setup
 
 Install Node.js 24 LTS. From the project folder in PowerShell run

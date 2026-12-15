@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import Papa from 'papaparse'
-import {readFileData} from './public/import-data.js'
+import {readFileData,exportRecords} from './public/import-data.js'
 import {prepare} from './public/analytics.js'
 const X=createRequire(import.meta.url)('@e965/xlsx')
 const header=['ULI','Date Started (mm-dd-yyyy)','Training Status','Type of Scholarships','Training Results']
@@ -32,4 +32,23 @@ test('CSV preserves quoted fields, IDs, blank cells and UTF-8',()=>{
 })
 test('Reject empty, malformed or unrelated CSV',()=>{
   for(const text of ['','ULI,Sex','Cost,Total\n5,10','ULI,Course\n001,"broken'])assert.throws(()=>readFileData('test.csv',Buffer.from(text),Papa))
+})
+
+for(const format of ['xlsx','csv'])test('Round trip '+format+' recognized columns only',async()=>{
+  const records=[{uli:'0012',course:'Driving, NC II',sex:'',first:'Ignored'},{uli:'00-A',course:'=1+1',sex:'Male'}]
+  const parser=format==='xlsx'?X:Papa
+  const file=exportRecords(format,records,['uli','course','sex'],parser)
+  const bytes=await file.arrayBuffer()
+  const [sheet]=readFileData('download.'+format,bytes,parser)
+  assert.equal(sheet.rows.length,2)
+  assert.equal(sheet.rows[0].uli,'0012')
+  assert.equal(sheet.rows[0].course,'Driving, NC II')
+  assert.equal(sheet.rows[0].sex,'')
+  assert.equal(sheet.rows[1].course,format==='xlsx'?'=1+1':"'=1+1")
+  if(format==='xlsx'){
+    const ws=X.read(bytes).Sheets.Sheet1
+    assert.equal(ws.B3.t,'s')
+    assert.equal(ws.B3.f,undefined)
+    assert.equal(ws['!ref'],'A1:C3')
+  }else assert.ok(!await file.text().then(text=>text.includes('Ignored')))
 })

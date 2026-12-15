@@ -6,7 +6,7 @@ export const fields = {
   mode:'Delivery Mode', start:'Date Started', result:'Training Results',
   status:'Scholarship Status', program:'Type of Scholarship',
   venue:'Complete Address of Provider/Training Venue (For Mobile Training)',
-  disability:'Type of Disability',cause:'Causes of Disability'
+  disability:'Type of Disability',cause:'Causes of Disability',graduation:'Graduation Date'
 }
 export const modes = ['Institution-Based Training','Community-Based Training']
 export const statuses = ['Scholar','Non Scholar']
@@ -22,14 +22,21 @@ const aliases = {
   employment:['Employment Status','Employment Status Before Training'],
   status:['Training Status','Training Status/Scholarship Status','Scholar Type'],
   course:['Course','Program Title','Qualification'],program:['Scholarship Type','Type of Scholarships'],
-  start:['Date Started (mm-dd-yyyy)','Start Date']
+  start:['Date Started (mm-dd-yyyy)','Start Date','Training Start Date'],
+  graduation:['Date Graduated','Date of Graduation','Graduation Date (mm-dd-yyyy)','Date Graduated (mm-dd-yyyy)']
+
 }
 export function parseRows([header=[],...values]){
   const names = header.map(headerKey)
   const missing=[], ambiguous=[], indices={}
   for(const [field,label] of Object.entries(fields)){
     const accepted = [label,...aliases[field]||[]].map(headerKey)
-    const matches = names.flatMap((name,i)=>accepted.includes(name)?[i]:[])
+    let matches = names.flatMap((name,i)=>accepted.includes(name)?[i]:[])
+    if(field==='graduation'&&!matches.length){
+      const alternatives=['Date Finished','Date Completed','Completion Date','Date of Completion','Training End Date','End Date']
+      const keys=alternatives.map(headerKey)
+      matches=names.flatMap((name,i)=>keys.includes(name.replace(/mmddyyyy$/,''))?[i]:[])
+    }
     if(matches.length===1) indices[field]=matches[0]
     else (matches.length?ambiguous:missing).push(label)
   }
@@ -57,6 +64,14 @@ export function dateValue(value){
   const date=new Date(Date.UTC(y,m-1,d))
   return date.getUTCFullYear()===y && date.getUTCMonth()===m-1 && date.getUTCDate()===d ? date.getTime():null
 }
+export const dateFilters=['startMonth','startYear','graduationMonth','graduationYear']
+export const months=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(Date.UTC(2024,i,1)))
+function dateParts(value){
+  const stamp=dateValue(value)
+  if(stamp===null)return ['','']
+  const date=new Date(stamp)
+  return [String(date.getUTCMonth()+1),String(date.getUTCFullYear())]
+}
 const known = {
   mode:new Map(modes.flatMap((v,i)=>{
     const code=i?'cbt':'ibt'
@@ -69,7 +84,10 @@ export const dynamic=['civil','education','employment','worker','course','client
 export function prepare(rows){
   const labels = new Map()
   return rows.map(source=>{
-    const r={...source, enrolled:dateValue(source.start)!=null, graduated:key(source.result)==='completed'}
+    const graduated=key(source.result)==='completed'
+    const [startMonth,startYear]=dateParts(source.start)
+    const [graduationMonth,graduationYear]=graduated?dateParts(source.graduation):['','']
+    const r={...source, enrolled:!!startYear, graduated,startMonth,startYear,graduationMonth,graduationYear}
     for(const field of Object.keys(known)){
       const code=field==='mode'?headerKey(source[field]):key(source[field])
       r[field]=known[field].get(code)||''
@@ -99,7 +117,8 @@ export function training(rows,base,unique){
 }
 export const filterFields=['mode','sex','status',...dynamic]
 export function select(rows,filters){
-  let base=rows.filter(r=>filterFields.every(f=>!filters[f]||key(r[f])===filters[f]))
+  let base=rows.filter(r=>dateFilters.every(f=>!filters[f]||r[f]===String(filters[f])) &&
+    filterFields.every(f=>!filters[f]||key(r[f])===filters[f]))
   if(filters.completion){
     const finished=filters.method?new Set(base.filter(r=>r.enrolled&&r.graduated).map(r=>r.uli)):null
     base=base.filter(r=>r.enrolled&&(filters.completion==='Completed'?r.graduated:

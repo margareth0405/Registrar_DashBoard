@@ -1,4 +1,4 @@
-﻿import {fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
+﻿import {months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
   distribution,scholar,programRows,enrolled,graduated} from './analytics.js'
 
 const $=selector=>document.querySelector(selector)
@@ -12,7 +12,7 @@ const pages=['Overview','Training','Scholarships','Trainee Profiles']
 const content=$('#content')
 let page=0, rows=[], charts=[], unavailable=new Set(), unique=false, unit=''
 let previous,timer,busy=false,failures=0,locked=false
-const filters={population:'',method:'',completion:'',...Object.fromEntries(filterFields.map(f=>[f,'']))}
+const filters={population:'',method:'',completion:'',...Object.fromEntries([...dateFilters,...filterFields].map(f=>[f,'']))}
 const fixed={
   completion:['All outcomes','Completed','Other enrolled'],
   population:['All Applicants','Enrolled','Graduated'],
@@ -20,7 +20,7 @@ const fixed={
   mode:['All Delivery Modes',...modes],
   sex:['All sexes',...sexes],status:['All statuses',...statuses]
 }
-const labels={...fields,venue:'Training venue',completion:'Enrollment outcome',population:'Population',method:'Counting method',mode:'Delivery mode',course:'Course',
+const labels={...fields,startMonth:'Start month',startYear:'Start year',graduationMonth:'Graduation month',graduationYear:'Graduation year',venue:'Training venue',completion:'Enrollment outcome',population:'Population',method:'Counting method',mode:'Delivery mode',course:'Course',
   sex:'Sex',status:'Scholarship status',program:'Scholarship program'}
 const controls={}
 for(const [index,name] of pages.entries()){
@@ -34,7 +34,11 @@ for(const field of Object.keys(filters)){
   control.id=field
   control.onchange=()=>{filters[field]=control.value;render()}
   label.append(control)
-  $('#filters').append(label)
+  if(dateFilters.includes(field)){
+    control.setAttribute('aria-label',labels[field])
+    label.firstChild.remove()
+    $(field.startsWith('start')?'#startPeriod':'#graduationPeriod').append(label)
+  }else $('#filters').append(label)
 }
 const reset=node('button','Reset filters')
 reset.onclick=()=>{
@@ -42,9 +46,19 @@ reset.onclick=()=>{
   options()
   render()
 }
-$('#filters').append(reset)
+$('.filter-footer').append(reset)
 function options(){
   for(const [field,control] of Object.entries(controls)){
+    if(dateFilters.includes(field)){
+      const isMonth=field.endsWith('Month')
+      const years=[...new Set(rows.map(row=>row[field]).filter(Boolean))].sort().reverse()
+      const choices=isMonth?months.map((month,i)=>new Option(month,String(i+1))):years.map(year=>new Option(year,year))
+      if(!isMonth&&filters[field]&&!years.includes(filters[field]))choices.push(new Option(filters[field],filters[field]))
+      control.replaceChildren(new Option(isMonth?'All months':'All years',''),...choices)
+      control.value=filters[field]
+      control.disabled=!years.length&&!filters[field]
+      continue
+    }
     const values=fixed[field]||['All',
       ...new Set(rows.map(r=>r[field]).filter(Boolean).sort((a,b)=>a.localeCompare(b)))]
     const current=filters[field], prior=control.selectedOptions[0]?.textContent
@@ -66,7 +80,7 @@ function cards(entries){
   const grid=group('cards')
   for(const [label,value] of entries){
     const card=node('div','','card')
-    card.append(node('small',label),node('strong',value))
+    card.append(node('small',label),node('strong',value.toLocaleString('en-US'),value==='Unavailable'?'unavailable':''))
     grid.append(card)
   }
 }
@@ -115,9 +129,12 @@ function ring(grid,title,items,choose,centerText,caption){
   canvas.setAttribute('role','img')
   frame.append(canvas)
   const legend=node('ul','','legend')
-  const colors=items.map((_,i)=>palette[i]||'hsl('+Math.round(i*137.508%360)+' 63% '+
-    (document.documentElement.dataset.theme==='dark'?'67%':'42%')+')')
-  const value=i=>items[i].n+' ('+percent(items[i].n,total)+'%)'
+  const colors=items.map((item,i)=>{
+    const index=item.colorIndex??i
+    return palette[index]||'hsl('+Math.round(index*137.508%360)+' 63% '+
+      (document.documentElement.dataset.theme==='dark'?'67%':'42%')+')'
+  })
+  const value=i=>items[i].n.toLocaleString('en-US')+' ('+percent(items[i].n,total)+'%)'
   items.forEach((item,i)=>{
     const li=node('li'),button=node('button'),dot=node('i')
     dot.style.background=colors[i]
@@ -128,7 +145,9 @@ function ring(grid,title,items,choose,centerText,caption){
     li.append(button)
     legend.append(li)
   })
-  el.append(node('h2',title),frame,legend)
+  const body=node('div','','chart-body')
+  body.append(frame,legend)
+  el.append(node('h2',title),body)
   grid.append(el)
   const center={id:'center',afterDraw(chart){
     const {ctx,chartArea:{left,right,top,bottom}}=chart
@@ -137,7 +156,7 @@ function ring(grid,title,items,choose,centerText,caption){
     ctx.fillStyle=ink
     ctx.font='bold 24px system-ui'
     ctx.textAlign='center'
-    ctx.fillText(centerText??total,x,y,120)
+    ctx.fillText(centerText??total.toLocaleString('en-US'),x,y,120)
     ctx.font='12px system-ui'
     ctx.fillStyle=Chart.defaults.color
     ctx.fillText(caption??unit,x,y+20,120)
@@ -164,12 +183,33 @@ function dist(grid,title,list,field){
   ring(grid,title,items,item=>applyFilter(field,key(item.label)),undefined,overlap?'memberships':unit)
   if(overlap)grid.lastElementChild.append(node('p','Percentages count each trainee once per category.'))
 }
+function monthRing(grid,list,period,title){
+  const field=period+'Month'
+  const {items,overlap}=distribution(list,field,unique)
+  if(!items.length)return
+  items.sort((a,b)=>Number(a.label)-Number(b.label))
+  const year=filters[period+'Year']||'all years'
+  ring(grid,title+' \u00b7 '+year,items.map(item=>({...item,value:item.label,colorIndex:Number(item.label)-1,label:months[Number(item.label)-1]})),
+    item=>applyFilter(field,item.value),undefined,overlap?'memberships':unit)
+  if(overlap)grid.lastElementChild.append(node('p','Each trainee counts once per month.'))
+}
 function trainingView(selected,base){
   const t=training(selected,base,unique)
-  const rate=available('start')&&available('result')&&t.denominator
-  cards([['Total Applicants',t.applicants],['Total Enrolled',metric('start',t.enrolled)],
-    ['Total Graduates',metric('result',t.graduates)],['Graduation Rate',rate?t.rate+'%':'Unavailable']])
+  const dateRestricted=filters.graduationYear||filters.graduationMonth
+  const rate=!dateRestricted&&available('start')&&available('result')&&t.denominator
+  if(dateRestricted){
+    const distinct=field=>metric(field,new Set(selected.map(row=>row[field]).filter(Boolean)).size)
+    cards([[unique?'Unique graduates':'Graduation records',t.graduates],['Courses',distinct('course')],
+      ['Training venues',distinct('venue')],['Delivery modes',distinct('mode')]])
+  }else{
+    cards([['Total applicants',t.applicants],['Total enrolled',metric('start',t.enrolled)],
+      ['Total graduates',metric('result',t.graduates)],['Graduation rate',rate?t.rate+'%':'Unavailable']])
+  }
   const grid=group()
+  if(page===1){
+    monthRing(grid,selected,'start','Starts by month')
+    monthRing(grid,selected,'graduation','Graduations by month')
+  }
   if(rate)ring(grid,'Graduation rate',[
     {label:'Completed',n:t.finished,value:'Completed'},
     {label:'Other enrolled',n:t.denominator-t.finished,value:'Other enrolled'}
@@ -269,6 +309,13 @@ function render(){
   })
   exportButton.disabled=!rows.length
   exportView=[]
+  const note=$('#dateNote')
+  const notices=[]
+  if(rows.length&&!rows.some(r=>r.startYear))notices.push('A valid Date Started is needed for start filters.')
+  if(rows.length&&!rows.some(r=>r.graduationYear))notices.push('Graduation filters need a Completed result and a valid Graduation Date or Date Finished.')
+  if(filters.graduationYear||filters.graduationMonth)notices.push('Only dated graduates are included. Clear the graduation period to see the graduation rate.')
+  note.textContent=notices.join(' ')
+  note.hidden=!notices.length
   if(previous===undefined)return
   unique=!!filters.method
   unit=unique?'unique trainees':'training records'
@@ -296,7 +343,7 @@ function render(){
       dist(grid,'Causes of disability',selected,'cause')
     }
   }
-  if(!content.textContent)content.append(node('p','No data for this selection.'))
+  if(!content.textContent)content.append(node('p','No data for this selection. Try another period or reset the filters.','box empty-view'))
 }
 const refresh=$('#refresh')
 const picker=$('#file'), importButton=$('#import'), worksheet=$('#worksheet')

@@ -27,7 +27,14 @@
 <p id="importError" role="alert"></p>
 <div id="last"></div>
 <p id="error" role="alert"></p>
-<details class="box filters"><summary>Filters</summary><div id="filters"></div></details>
+<section class="box periods" aria-label="Date filters">
+<div class="period-controls">
+<fieldset id="startPeriod"><legend>Date started</legend></fieldset>
+<fieldset id="graduationPeriod"><legend>Graduation date</legend></fieldset>
+</div>
+<p id="dateNote" role="status" hidden></p>
+<div class="filter-footer"><details class="filters"><summary>More filters</summary><div id="filters"></div></details></div>
+</section>
 <div id="activeFilters" aria-label="Active filters"></div>
 <p id="scope"></p>
 <div id="content" aria-live="off">Loading trainee records…</div>

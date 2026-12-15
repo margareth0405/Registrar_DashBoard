@@ -5,7 +5,7 @@ import {JWT} from 'google-auth-library'
 import records,{cellText} from './api/records.js'
 import {parseRows,prepare,select,count,distribution,quality,training,programRows,dateValue,percent} from './public/analytics.js'
 
-const optional=['Complete Address of Provider/Training Venue (For Mobile Training)','Type of Disability','Causes of Disability']
+const optional=['Complete Address of Provider/Training Venue (For Mobile Training)','Type of Disability','Causes of Disability','Graduation Date']
 const header=['Other',' Gender ','LAST NAME','first name','Middle Name','Scholar Type','ULI','Delivery Mode','Date Started','Training Results','Scholarship Type','Course']
 const values=[header,['ignored'],[],
   ['',' MALE ','Lee',' Ann ','',' scholar ','001','IBT','2024-02-29',' COMPLETED ','Step','A'],
@@ -29,7 +29,7 @@ test('detect missing and ambiguous headers, preserve ULI and normalized values',
   assert.equal(rows[2].status,'Non Scholar')
   assert.deepEqual(parsed.missing,['Civil Status','Highest Educational Attainment','Employment Status Before the Training','Classification of Worker','Classification of Clients',...optional])
   assert.deepEqual(parseRows([['sex','gender']]).ambiguous,['Sex'])
-  assert.equal(parseRows([]).missing.length,16)
+  assert.equal(parseRows([]).missing.length,17)
   assert.equal(cellText({formattedValue:'00001',effectiveValue:{numberValue:1}}),'00001')
   assert.equal(cellText({effectiveValue:{numberValue:45292},effectiveFormat:{numberFormat:{type:'DATE'}}}),'2024-01-01')
   assert.equal(dateValue('2023-02-29'),null)
@@ -91,7 +91,7 @@ test('protected pages, session, read-only API, single call, error recovery',asyn
   assert.match(logout.headers.get('set-cookie'),/Max-Age=0/)
 })
 test('combined venue, disability, cause, education and result filters',()=>{
-  const data=prepare(parseRows([['ULI',...optional,'Highest Educational Attainment','Training Results'],
+  const data=prepare(parseRows([['ULI',...optional.slice(0,3),'Highest Educational Attainment','Training Results'],
     ['001','Batangas','Hearing','Injury','College Graduate','Completed'],
     ['002','Batangas','Hearing','Illness','College Graduate','Completed'],
     ['003','Batangas','','','College Graduate','Completed']]).rows)
@@ -104,4 +104,29 @@ test('unique enrollment outcome slices partition trainees with multiple enrollme
   const other=select(rows,{method:'Unique Trainees',completion:'Other enrolled'})
   assert.deepEqual(completed.selected.map(row=>row.uli),['001'])
   assert.deepEqual(other.selected.map(row=>row.uli),['002'])
+})
+
+test('start and graduation dates filter independently or together across years',()=>{
+  const data=prepare(parseRows([['ULI','Date Started','Date Finished (mm-dd-yyyy)','Training Results'],
+    ['A','2024-02-29','1/5/2025','Completed'],
+    ['B','02/15/2025','2025-04-30','completed'],
+    ['C','2024-01-01','2025-01-01','Ongoing'],
+    ['D','','2026-01-01','Completed'],
+    ['E','2024-02-30','','Completed'],
+    ['F','2024-03-01','2025-02-29','Completed']]).rows)
+  const ids=filters=>select(data,filters).selected.map(r=>r.uli)
+  assert.deepEqual(ids({startMonth:'2'}),['A','B'])
+  assert.deepEqual(ids({startYear:'2024'}),['A','C','F'])
+  assert.deepEqual(ids({graduationMonth:'1'}),['A','D'])
+  assert.deepEqual(ids({graduationYear:'2025'}),['A','B'])
+  assert.deepEqual(ids({startMonth:'2',startYear:'2024',graduationYear:'2025',graduationMonth:'1'}),['A'])
+  assert.deepEqual(ids({graduationMonth:'1',startYear:'2025'}),[])
+  assert.deepEqual(ids({population:'Graduated'}),['A','B','D','E','F'])
+  assert.deepEqual(ids({}),['A','B','C','D','E','F'])
+})
+test('explicit graduation date takes priority over the scheduled finish date',()=>{
+  const data=prepare(parseRows([['Date Graduated','Date Finished','Training Results'],
+    ['2026-03-01','2026-02-28','Completed']]).rows)
+  assert.equal(data[0].graduationMonth,'3')
+  assert.equal(data[0].graduationYear,'2026')
 })

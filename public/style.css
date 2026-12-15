@@ -113,3 +113,47 @@ nav button{text-align:center;padding:9px 6px}
 #exportDialog label{margin:16px 0}
 #exportDialog .buttons{justify-content:flex-end;margin-top:20px}
 #exportSource{overflow-wrap:anywhere}
+.periods{padding:17px 21px 12px}
+.period-controls, .period-controls fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.period-controls fieldset{min-width:0;border:0;padding:0;margin:0;gap:10px;grid-template-columns:1.35fr 1fr}
+.period-controls legend{padding:0;margin-bottom:7px;font-size:14px;font-weight:650}
+.period-controls legend:before{content:"";display:inline-block;background:var(--accent);width:4px;height:13px;margin-right:8px;border-radius:3px;vertical-align:-1px}
+#graduationPeriod legend:before{background:#13a197}
+.period-controls label{min-width:0}
+.period-controls select{font-weight:500;padding:9px 10px;background-color:var(--page)}
+.period-controls select:disabled{opacity:.65}
+.period-controls select:has(option:checked:not([value=""])){border-color:var(--accent);color:var(--accent)}
+.filter-footer{position:relative;margin-top:14px;padding-top:10px;border-top:1px solid var(--edge)}
+.filter-footer summary{line-height:32px;color:var(--accent);font-size:14px;width:fit-content}
+.filter-footer>button{position:absolute;right:0;top:10px;background:var(--tint);color:var(--accent);padding:6px 13px;font-size:13px}
+#dateNote{margin-top:12px}
+.card,.box{box-shadow:0 3px 10px #112e5605}
+.card{padding:16px 20px}
+.card small{font-size:13px;font-weight:600}
+.card strong{font-size:clamp(23px,2.4vw,34px);line-height:1.25;margin-top:7px;font-variant-numeric:tabular-nums}
+.card strong.unavailable{font-size:17px;letter-spacing:0}
+.grid article{container-type:inline-size}
+.chart-body{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);align-items:center;gap:18px}
+.chart-body .plot{height:clamp(164px,42cqw,218px)}
+.chart-body .legend{margin:0;max-height:225px}
+.legend li:first-child{border-top:0}
+.legend b{font-variant-numeric:tabular-nums}
+.legend button{padding:11px 5px}
+.chart-body .legend button{display:grid;grid-template-columns:10px minmax(0,1fr) auto}
+.grid h2{font-size:17px;font-weight:660;margin-bottom:16px}
+.grid article:only-child{grid-column:1/-1}
+@container (max-width:420px){
+  .chart-body{grid-template-columns:minmax(0,1fr);gap:12px}
+  .chart-body .plot{height:190px}
+}
+@media(max-width:680px){
+  .period-controls{grid-template-columns:1fr;gap:14px}
+  .periods,.card{padding:13px}
+  .card small{font-size:12px}
+}
+@media(max-width:540px){
+  header .buttons{display:grid;grid-template-columns:auto 1fr;gap:8px}
+  #state{justify-self:start}
+  #refresh{justify-self:end;padding:6px 10px}
+  #last{font-size:12px}
+}

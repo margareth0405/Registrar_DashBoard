@@ -11,7 +11,7 @@ No database is required.
 3. Under IAM & Admin → Service Accounts, create a dedicated service account. Skip project roles and domain delegation.
 4. Open the account → Keys → Add key → Create new key → JSON. Keep the downloaded file outside the repository. See [Google's credential guide](https://developers.google.com/workspace/guides/create-credentials).
 5. Open [the supplied spreadsheet](https://docs.google.com/spreadsheets/d/1yLhzayXPcbaVMkD7oTdlzr_jQ04GGVk_8kZUjhjznFY/edit). Share it with the JSON client_email as Viewer. For personal data, set General access to Restricted and review existing viewers before use. Anyone with link access can bypass website login by opening the sheet directly.
-6. Keep the tab named Sheet1. Use one heading per field in row 1 in any order. Data starts on row 2. Only the 16 recognized fields are returned. Unavailable metrics are labeled or omitted from charts. Do not interpret zeros for unavailable fields as verified totals.
+6. Keep the tab named Sheet1. Use one heading per field in row 1 in any order. Data starts on row 2. Only the 17 recognized fields are returned. Unavailable metrics are labeled or omitted from charts. Do not interpret zeros for unavailable fields as verified totals.
 
 ## Sheet1 headers
 
@@ -28,6 +28,7 @@ No database is required.
 | Delivery Mode | Institution-Based Training (IBT) or Community-Based Training (CBT). Codes alone also work. |
 | Date Started | Use Sheets date cells. Text accepts YYYY-MM-DD or M/D/YYYY. |
 | Training Results | Completed marks a graduate |
+| Graduation Date | Date Graduated or Date of Graduation. If no graduation heading is present, Date Finished or Date Completed is accepted. |
 | Scholarship Status | Training Status, Training Status/Scholarship Status or Scholar Type. Enter Scholar or Non Scholar. |
 | Type of Scholarship | Type of Scholarships or Scholarship Type. STEP, TWSP, PESFA or another program name |
 | Training Venue | Complete Address of Provider/Training Venue (For Mobile Training) |
@@ -44,6 +45,10 @@ To restrict the source, first confirm the service account has individual Viewer 
 - Donuts exclude unclassified values. Legends show category counts and percentages. Delivery mode charts use recognized modes only. Record counts and unique counts can differ. The overview status chart includes all selected applicants.
 
 ## Dashboard
+
+Choose a month, a year, or both under Date started and Graduation date. A month alone matches that month across all years. Selecting both date groups requires both conditions on the same training record. A graduation period includes Completed records with valid graduation dates only. Undated completions count toward unfiltered totals. When a graduation period is selected, the dashboard hides the graduation rate because the selection contains graduates only.
+
+On Training, select a slice in Starts by month or Graduations by month to filter all views. The monthly charts use dated records. In unique mode, a trainee with records in several months counts once in each of those months. Current view exports follow the same filters.
 
 Use Overview, Training, Scholarships and Trainee Profiles to see totals and charts. Choose any doughnut slice or its legend label to filter all views by that category. Expand Filters to combine categories or switch to unique trainees. Remove an active filter with its cross or choose Reset filters to clear all selections. The sun selects light mode and the moon selects dark mode. The dashboard starts with the device preference and remembers your selection in this browser.
 

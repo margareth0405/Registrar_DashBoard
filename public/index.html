@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Registrar sign in</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<main class="login">
+<div class="theme" role="group" aria-label="Appearance"></div>
+<form class="box">
+<div class="eyebrow">Registrar office</div>
+<h1>Trainee monitoring</h1>
+<label>Dashboard password<input type="password" required autocomplete="current-password"></label>
+<button>Open dashboard →</button>
+<p role="alert"></p>
+</form>
+</main>
+<script>
+const form=document.querySelector('form'), input=form.querySelector('input')
+form.onsubmit=async event=>{
+  event.preventDefault()
+  form.querySelector('button').disabled=true
+  const message=form.querySelector('p')
+  message.textContent='Signing in…'
+  try{
+    const request=fetch('/api/records?action=login',{method:'POST',headers:{Authorization:'Bearer '+input.value},signal:AbortSignal.timeout(12000)})
+    form.reset()
+    const response=await request
+    if(response.ok) location.replace('/api/records?action=dashboard')
+    else message.textContent=(await response.json()).error
+  }catch{message.textContent='Unable to sign in. Check your connection and retry.'}
+  finally{form.querySelector('button').disabled=false}
+}
+</script>
+</html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrar monitoring</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<aside>
+<div class="brand"><b>R</b> Registrar office</div>
+<nav aria-label="Dashboard"></nav>
+<small id="source">Google Sheets · Read only</small>
+<button id="lock">Lock dashboard</button>
+</aside>
+<main>
+<header><div><div class="eyebrow">Trainee monitoring</div><h1>Overview</h1></div>
+<div class="buttons"><div class="theme" role="group" aria-label="Appearance"></div><button id="import" type="button">Import Excel / CSV</button>
+<input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+<span id="state" role="status">Loading…</span><button id="refresh">↻ Refresh Data</button></div></header>
+<div id="local" hidden>
+  <strong id="filename"></strong>
+  <select id="worksheet" aria-label="Worksheet"></select>
+  <button id="live">Back to Google Sheets</button>
+</div>
+<p id="importError" role="alert"></p>
+<div id="last"></div>
+<p id="error" role="alert"></p>
+<details class="box filters"><summary>Filters</summary><div id="filters"></div></details>
+<div id="activeFilters" aria-label="Active filters"></div>
+<p id="scope"></p>
+<div id="content" aria-live="off">Loading trainee records…</div>
+</main>
+<script src="/chart.js"></script>
+<script type="module" src="/app.js"></script>
+</html>

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {JWT} from 'google-auth-library'
-import records,{cellText} from './api/records.js'
+import records,{cellText,worksheetView} from './api/records.js'
 import {parseRows,prepare,select,count,distribution,quality,training,programRows,dateValue,percent} from './public/analytics.js'
 
 const optional=['Complete Address of Provider/Training Venue (For Mobile Training)','Type of Disability','Causes of Disability','Graduation Date']
@@ -81,14 +81,42 @@ test('protected pages, session, read-only API, single call, error recovery',asyn
   const error=await fetch(url,session)
   assert.equal(error.status,502)
   assert.doesNotMatch(await error.text(),/private details/)
-  request.mock.mockImplementation(async()=>({data:{sheets:[{data:[{rowData:values.map(row=>({values:row.map(formattedValue=>({formattedValue}))}))}]}]}}))
+  const tab=(sheetId,title,lines,hidden=false)=>({
+    properties:{sheetId,title,hidden,sheetType:'GRID'},
+    data:[{rowData:lines.map(row=>({values:row.map(formattedValue=>({formattedValue}))}))}]
+  })
+  request.mock.mockImplementation(async({url})=>{
+    assert.equal(new URL(url).searchParams.has('ranges'),false)
+    return {data:{sheets:[
+      tab(32,'Batch 2028',[['Date Started','ULI'],['2028-01-01','001']]),
+      tab(0,'Sheet1',values),tab(5,'Private',values,true),
+      tab(6,'Notes',[['Notes'],['ignored']]),tab(7,'Empty',[])
+    ]}}
+  })
   const result=await (await fetch(url,session)).json()
   assert.deepEqual(result.rows,parsed.rows)
+  assert.equal(result.selected,'0')
+  assert.deepEqual(result.worksheets,[{id:'32',name:'Batch 2028'},{id:'0',name:'Sheet1'}])
+  const other=await (await fetch(url+'?sheet=32',session)).json()
+  assert.deepEqual(other.rows.map(r=>r.start),['2028-01-01'])
+  const all=await (await fetch(url+'?sheet=all',session)).json()
+  assert.equal(all.rows.length,parsed.rows.length+1)
+  assert.equal(count(prepare(all.rows),true),count(rows,true))
+  assert.ok(all.partial.includes('Sex'))
+  assert.ok(!all.missing.includes('Sex'))
+  assert.equal((await (await fetch(url+'?sheet=5',session)).json()).selected,'0')
   assert.ok(result.syncedAt)
   assert.equal((await fetch(url)).status,401)
   assert.equal(request.mock.callCount(),2)
   const logout=await fetch(url+'?action=logout',{method:'POST'})
   assert.match(logout.headers.get('set-cookie'),/Max-Age=0/)
+})
+test('worksheet selection survives renames and falls back when a tab disappears',()=>{
+  const first={id:'0',name:'Original',...parsed}
+  const next={id:'2',name:'Renamed',...parseRows([['ULI'],['002']])}
+  assert.equal(worksheetView({sheets:[first,next]},'2').rows[0].uli,'002')
+  assert.equal(worksheetView({sheets:[first]},'2').selected,'0')
+  assert.deepEqual(worksheetView({sheets:[]},'all').rows,[])
 })
 test('combined venue, disability, cause, education and result filters',()=>{
   const data=prepare(parseRows([['ULI',...optional.slice(0,3),'Highest Educational Attainment','Training Results'],

@@ -349,10 +349,10 @@ exportButton.onclick=()=>{
   if(locked||!rows.length)return
   // Pin the records and column list while Google Sheets continues syncing.
   exportSnapshot={filtered:exportView,all:rows,columns:Object.keys(fields).filter(available)}
-  $('#exportSource').textContent=localSheets?$('#filename').textContent+' / '+worksheet.selectedOptions[0].textContent:'Google Sheets / Sheet1'
+  $('#exportSource').textContent=localSheets?$('#filename').textContent+' / '+worksheet.selectedOptions[0].textContent:'Google Sheets / '+liveSheet.selectedOptions[0].textContent
   exportScope.options[0].textContent='Current view ('+exportView.length+')'
   exportScope.options[0].disabled=!exportView.length
-  exportScope.options[1].textContent='Entire worksheet ('+rows.length+')'
+  exportScope.options[1].textContent=(!localSheets&&liveId==='all'?'All worksheets':'Entire worksheet')+' ('+rows.length+')'
   exportScope.value=exportView.length?'filtered':'all'
   $('#exportError').textContent=''
   exportDialog.showModal()
@@ -415,10 +415,10 @@ function render(){
   if(filters.graduationYear||filters.graduationMonth)notices.push('Only dated graduates are included. Clear the graduation period to see the graduation rate.')
   note.textContent=notices.join(' ')
   note.hidden=!notices.length
+  showFilters()
   if(previous===undefined)return
   unique=!!filters.method
   unit=unique?'unique trainees':'training records'
-  showFilters()
   const {base,selected,aid}=select(rows,filters)
   const hasEnrollment=rows.some(enrolled)
   const scholarshipRows=hasEnrollment?aid:selected
@@ -447,6 +447,33 @@ function render(){
 const refresh=$('#refresh')
 const picker=$('#file'), importButton=$('#import'), worksheet=$('#worksheet')
 let localSheets=null,worker=null,revision=0
+const liveSheet=$('#liveSheet')
+let liveId='',catalog='',fallbackNote=''
+function updateWorksheets(data){
+  const next=JSON.stringify(data.worksheets)
+  if(next!==catalog){
+    catalog=next
+    liveSheet.replaceChildren(...data.worksheets.map(s=>new Option(s.name,s.id)))
+    if(data.worksheets.length)liveSheet.add(new Option('All Sheets','all'))
+  }
+  $('#livePicker').hidden=!data.worksheets.length
+  if(liveId&&liveId!==data.selected)fallbackNote='The previous worksheet is unavailable. Showing the default worksheet.'
+  liveSheet.value=liveId=data.selected
+  const notes=[fallbackNote]
+  if(data.partial?.length)notes.push('Some worksheets lack usable columns for '+data.partial.join(', ')+'. Totals may be incomplete.')
+  $('#sheetNote').textContent=liveId?notes.filter(Boolean).join(' '):'No visible worksheet has a ULI, Date Started or Training Results header in row 1.'
+}
+liveSheet.onchange=()=>{
+  liveId=liveSheet.value
+  fallbackNote=''
+  revision++
+  busy=false
+  previous=undefined
+  $('#sheetNote').textContent=$('#last').textContent=$('#scope').textContent=''
+  display({missing:[],ambiguous:[],rows:[]},true)
+  content.textContent='Loading worksheet…'
+  sync()
+}
 function display(data,resetFilters=false){
   if(resetFilters)clearFilters()
   unavailable=new Set([...data.missing,...data.ambiguous])
@@ -483,6 +510,8 @@ picker.onchange=()=>{
     clearTimeout(timer)
     busy=refresh.disabled=false
     localSheets=sheets
+    $('#livePicker').hidden=true
+    $('#sheetNote').textContent=''
     worksheet.replaceChildren(...sheets.map((sheet,i)=>new Option(sheet.name,i)))
     worksheet.hidden=sheets.length===1
     $('#filename').textContent=file.name
@@ -509,6 +538,7 @@ $('#live').onclick=()=>{
   worksheet.replaceChildren()
   $('#filename').textContent=$('#importError').textContent=$('#last').textContent=$('#scope').textContent=''
   $('#local').hidden=true
+  $('#livePicker').hidden=!liveSheet.options.length
   $('#source').textContent='Google Sheets'
   refresh.hidden=false
   failures=0
@@ -524,17 +554,20 @@ async function sync(){
   const started=Date.now()
   $('#state').textContent='Syncing\u2026'
   try{
-    const response=await fetch('/api/records',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+    const query=liveId?'?sheet='+encodeURIComponent(liveId):''
+    const response=await fetch('/api/records'+query,{cache:'no-store',signal:AbortSignal.timeout(12000)})
     if(locked||revision!==requestRevision)return
     if(response.status===401){locked=true;location.replace('/');return}
     if(response.status===429)failures=Math.max(3,failures)
     const data=await response.json()
     if(locked||revision!==requestRevision)return
     if(!response.ok)throw Error(data.error)
-    const serialized=JSON.stringify([data.rows,data.missing,data.ambiguous])
+    const changed=liveId!==data.selected
+    updateWorksheets(data)
+    const serialized=JSON.stringify([liveId,data.rows,data.missing,data.ambiguous])
     if(serialized!==previous){
       previous=serialized
-      display(data)
+      display(data,changed)
     }
     failures=0
     $('#last').textContent='Last synced \u00b7 '+new Date(data.syncedAt).toLocaleString()+' \u00b7 Checks every 5 seconds'

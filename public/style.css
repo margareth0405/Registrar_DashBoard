@@ -97,7 +97,10 @@ nav button{text-align:center;padding:9px 6px}
 #worksheet{width:auto;max-width:100%}
 #live,#refresh{background:var(--tint);color:var(--accent)}
 #live:hover,#refresh:hover{box-shadow:inset 0 0 0 1px var(--accent)}
-#local:not([hidden])+#importError:empty+#last{margin-top:8px}
+.sync-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:14px 0}
+.sync-row #last{margin:0 0 0 auto}
+#livePicker{width:min(100%,320px);min-width:0}
+#livePicker[hidden],#sheetNote:empty{display:none}
 #file[hidden]{display:none}
 @media(max-width:540px){.buttons{justify-content:flex-start}.file-actions{margin-left:auto}}
 #filters label[hidden]{display:none}

@@ -11,9 +11,17 @@ No database is required.
 3. Under IAM & Admin → Service Accounts, create a dedicated service account. Skip project roles and domain delegation.
 4. Open the account → Keys → Add key → Create new key → JSON. Keep the downloaded file outside the repository. See [Google's credential guide](https://developers.google.com/workspace/guides/create-credentials).
 5. Open [the supplied spreadsheet](https://docs.google.com/spreadsheets/d/1yLhzayXPcbaVMkD7oTdlzr_jQ04GGVk_8kZUjhjznFY/edit). Share it with the JSON client_email as Viewer. For personal data, set General access to Restricted and review existing viewers before use. Anyone with link access can bypass website login by opening the sheet directly.
-6. Keep the tab named Sheet1. Use one heading per field in row 1 in any order. Data starts on row 2. Only the 17 recognized fields are returned. Unavailable metrics are labeled or omitted from charts. Do not interpret zeros for unavailable fields as verified totals.
+6. Use one heading per field in row 1 in any order. Data starts on row 2. Only the 17 recognized fields are returned. Unavailable metrics are labeled or omitted from charts. Do not interpret zeros for unavailable fields as verified totals.
 
-## Sheet1 headers
+## Live worksheets
+
+Use **Google Sheets worksheet** to switch tabs. The dashboard starts on Sheet1 when available, otherwise the first eligible tab. Switching resets filters. To add a batch, copy the header row into a new visible tab in the same spreadsheet and add its records. The next sync picks it up automatically. Renaming a tab preserves the selection during the session.
+
+Each visible grid tab with an unambiguous ULI, Date Started or Training Results column is available to dashboard users. Header aliases also work. Keep unrelated or confidential records in a separate spreadsheet. The server reads the workbook in one request per sync, so large workbooks may take longer.
+
+**All Sheets** combines eligible tabs, including repeat rows. Avoid duplicate copies of the same batch. Choose **Unique Trainees** to count distinct ULIs across tabs. Use matching headers for comparable totals. A warning identifies columns unavailable on some tabs. Exports follow the selected source.
+
+## Worksheet headers
 
 | Heading | Accepted alternatives or values |
 |---|---|

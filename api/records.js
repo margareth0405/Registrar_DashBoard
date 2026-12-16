@@ -1,7 +1,7 @@
 import {JWT} from 'google-auth-library'
 import {createHash, createHmac, timingSafeEqual} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {parseRows} from '../public/analytics.js'
+import {fields,parseRows} from '../public/analytics.js'
 
 const hash=value=>createHash('sha256').update(value).digest()
 const equal=(a,b)=>timingSafeEqual(hash(a),hash(b))
@@ -23,14 +23,42 @@ async function readSheet(id,email,key){
     scopes:['https://www.googleapis.com/auth/spreadsheets.readonly']
   })
   const url=new URL('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id))
-  url.searchParams.set('ranges',"'Sheet1'")
-  url.searchParams.set('fields','sheets(data(rowData(values(formattedValue,effectiveValue(numberValue),effectiveFormat(numberFormat(type))))))')
+  url.searchParams.set('fields','sheets(properties(sheetId,title,hidden,sheetType),data(rowData(values(formattedValue,effectiveValue(numberValue),effectiveFormat(numberFormat(type))))))')
   const {data}=await client.request({url:url.href, timeout:9000,retry:false})
-  const grid=data.sheets?.[0]?.data?.[0]
-  if(!grid) throw Error('Missing grid')
-  const values=(grid.rowData||[]).map(row=>(row.values||[]).map(cellText))
-  latest={...parseRows(values),syncedAt:Date.now()}
+  if(!Array.isArray(data.sheets))throw Error('Missing sheets')
+  const sheets=[]
+  for(const sheet of data.sheets){
+    const {sheetId,title,hidden,sheetType}=sheet.properties
+    if(hidden||sheetType!=='GRID')continue
+    const values=(sheet.data?.[0]?.rowData||[]).map(row=>(row.values||[]).map(cellText))
+    const parsed=parseRows(values)
+    const unavailable=new Set([...parsed.missing,...parsed.ambiguous])
+    if(![fields.uli,fields.start,fields.result].some(field=>!unavailable.has(field)))continue
+    sheets.push({id:String(sheetId),name:title,...parsed})
+  }
+  latest={sheets,syncedAt:Date.now()}
   return latest
+}
+
+export function worksheetView({sheets,syncedAt},requested){
+  const worksheets=sheets.map(({id,name})=>({id,name}))
+  const active=sheets.find(s=>s.id===requested)||sheets.find(s=>s.name==='Sheet1')||sheets[0]
+  if(!active)return {...parseRows([]),worksheets,syncedAt,selected:''}
+  if(requested!=='all'){
+    const {id,rows,missing,ambiguous}=active
+    return {worksheets,syncedAt,selected:id,rows,missing,ambiguous}
+  }
+  const populated=sheets.filter(s=>s.rows.length)
+  const sources=populated.length?populated:sheets
+  const missing=[],ambiguous=[],partial=[]
+  for(const label of Object.values(fields)){
+    const absent=sources.filter(s=>s.missing.includes(label)||s.ambiguous.includes(label))
+    if(absent.length===sources.length){
+      if(absent.some(s=>s.ambiguous.includes(label)))ambiguous.push(label)
+      else missing.push(label)
+    }else if(absent.length)partial.push(label)
+  }
+  return {worksheets,syncedAt,selected:'all',rows:sheets.flatMap(s=>s.rows),missing,ambiguous,partial}
 }
 
 export default async function records(req,res){
@@ -67,14 +95,16 @@ export default async function records(req,res){
   if(!id||!email||!key) return send(503,{error:'Missing Google Sheets configuration.'})
   try{
     if(Date.now()<retryAt) return send(429,{error:'Sheets request limit reached. Retrying shortly.'})
-    if(latest && Date.now()-latest.syncedAt<1000) return send(200,latest)
-    pending ??= readSheet(id,email,key).finally(()=>{pending=undefined})
-    return send(200,await pending)
+    if(!latest||Date.now()-latest.syncedAt>=1000){
+      pending ??= readSheet(id,email,key).finally(()=>{pending=undefined})
+      await pending
+    }
+    return send(200,worksheetView(latest,new URL(req.url,'http://localhost').searchParams.get('sheet')))
   }catch(error){
     if(error.response?.status===429){
       retryAt=Date.now()+30000
       return send(429,{error:'Google Sheets request limit reached.'})
     }
-    return send(502,{error:'Cannot read Sheet1. Check the connection, sharing and API credentials.'})
+    return send(502,{error:'Cannot read Google Sheets. Check the connection, sharing and API credentials.'})
   }
 }

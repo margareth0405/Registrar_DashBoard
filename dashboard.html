@@ -25,7 +25,13 @@
   <button id="live">Back to Google Sheets</button>
 </div>
 <p id="importError" role="alert"></p>
-<div id="last"></div>
+<div class="sync-row">
+  <label id="livePicker" hidden>Google Sheets worksheet
+    <select id="liveSheet"></select>
+  </label>
+  <div id="last"></div>
+</div>
+<p id="sheetNote" role="status"></p>
 <p id="error" role="alert"></p>
 <section class="box periods" aria-label="Date filters">
 <p id="filter-hint">Type to search or open a list to pick an option. Press Enter to apply.</p>

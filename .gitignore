@@ -2,11 +2,10 @@ node_modules/
 public/chart.js
 .env*
 !.env.example
-.vercel/
 *.json
 !package*.json
-!vercel.json
 !.vscode/launch.json
 !.vscode/tasks.json
 public/xlsx.js
 public/csv.js
+Registrar.html

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,12 +24,18 @@ form.onsubmit=async event=>{
   const message=form.querySelector('p')
   message.textContent='Signing in…'
   try{
-    const request=fetch('/api/records?action=login',{method:'POST',headers:{Authorization:'Bearer '+input.value},signal:AbortSignal.timeout(12000)})
+    const bytes=Uint8Array.from(atob('ENCRYPTED_DASHBOARD'),c=>c.charCodeAt(0))
+    const password=new TextEncoder().encode(input.value)
     form.reset()
-    const response=await request
-    if(response.ok) location.replace('/api/records?action=dashboard')
-    else message.textContent=(await response.json()).error
-  }catch{message.textContent='Unable to sign in. Check your connection and retry.'}
+    const material=await crypto.subtle.importKey('raw',password,'PBKDF2',false,['deriveKey'])
+    const key=await crypto.subtle.deriveKey({
+      name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'
+    },material,{name:'AES-GCM',length:256},false,['decrypt'])
+    const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.subarray(28))
+    document.open()
+    document.write(new TextDecoder().decode(html))
+    document.close()
+  }catch{message.textContent='Unable to open the dashboard. Check your password and try again.'}
   finally{form.querySelector('button').disabled=false}
 }
 </script>

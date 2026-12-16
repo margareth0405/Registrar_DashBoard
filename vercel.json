@@ -1,5 +1,0 @@
-{
-  "outputDirectory": "public",
-  "buildCommand": "npm run build",
-  "functions": {"api/records.js":{"includeFiles":"dashboard.html"}}
-}

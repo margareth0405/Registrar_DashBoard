@@ -12,7 +12,7 @@ function node(tag,text='',className=''){
 const pages=['Overview','Training','Scholarships','Trainee Profiles']
 const content=$('#content')
 let page=0, rows=[], charts=[], unavailable=new Set(), unique=false, unit=''
-let previous,timer,busy=false,failures=0,locked=false
+let previous,locked=false
 const filters={population:'',method:'',completion:'',...Object.fromEntries([...dateFilters,...filterFields].map(f=>[f,'']))}
 const fixed={
   completion:['All outcomes','Completed','Other enrolled'],
@@ -347,12 +347,11 @@ const exportButton=$('#export'),exportDialog=$('#exportDialog'),download=$('#dow
 const exportScope=$('#exportScope'),exportFormat=$('#exportFormat')
 exportButton.onclick=()=>{
   if(locked||!rows.length)return
-  // Pin the records and column list while Google Sheets continues syncing.
   exportSnapshot={filtered:exportView,all:rows,columns:Object.keys(fields).filter(available)}
-  $('#exportSource').textContent=localSheets?$('#filename').textContent+' / '+worksheet.selectedOptions[0].textContent:'Google Sheets / '+liveSheet.selectedOptions[0].textContent
+  $('#exportSource').textContent=$('#filename').textContent+' / '+worksheet.selectedOptions[0].textContent
   exportScope.options[0].textContent='Current view ('+exportView.length+')'
   exportScope.options[0].disabled=!exportView.length
-  exportScope.options[1].textContent=(!localSheets&&liveId==='all'?'All worksheets':'Entire worksheet')+' ('+rows.length+')'
+  exportScope.options[1].textContent='Entire worksheet'+' ('+rows.length+')'
   exportScope.value=exportView.length?'filtered':'all'
   $('#exportError').textContent=''
   exportDialog.showModal()
@@ -377,7 +376,7 @@ download.onclick=()=>{
     $('#exportError').textContent='Could not create the file. Try fewer records or another format.'
   }
   try{
-    exportWorker=new Worker('/import-worker.js')
+    exportWorker=new Worker(workerURL)
     exportWorker.onerror=fail
     exportWorker.onmessage=({data})=>{
       if(locked||!exportDialog.open)return
@@ -416,7 +415,10 @@ function render(){
   note.textContent=notices.join(' ')
   note.hidden=!notices.length
   showFilters()
-  if(previous===undefined)return
+  if(previous===undefined){
+    content.textContent='Select Import to open an Excel or CSV file. Records stay in this browser tab.'
+    return
+  }
   unique=!!filters.method
   unit=unique?'unique trainees':'training records'
   const {base,selected,aid}=select(rows,filters)
@@ -444,36 +446,8 @@ function render(){
   }
   if(!content.textContent)content.append(node('p','No data for this selection. Try another period or reset the filters.','box empty-view'))
 }
-const refresh=$('#refresh')
 const picker=$('#file'), importButton=$('#import'), worksheet=$('#worksheet')
-let localSheets=null,worker=null,revision=0
-const liveSheet=$('#liveSheet')
-let liveId='',catalog='',fallbackNote=''
-function updateWorksheets(data){
-  const next=JSON.stringify(data.worksheets)
-  if(next!==catalog){
-    catalog=next
-    liveSheet.replaceChildren(...data.worksheets.map(s=>new Option(s.name,s.id)))
-    if(data.worksheets.length)liveSheet.add(new Option('All Sheets','all'))
-  }
-  $('#livePicker').hidden=!data.worksheets.length
-  if(liveId&&liveId!==data.selected)fallbackNote='The previous worksheet is unavailable. Showing the default worksheet.'
-  liveSheet.value=liveId=data.selected
-  const notes=[fallbackNote]
-  if(data.partial?.length)notes.push('Some worksheets lack usable columns for '+data.partial.join(', ')+'. Totals may be incomplete.')
-  $('#sheetNote').textContent=liveId?notes.filter(Boolean).join(' '):'No visible worksheet has a ULI, Date Started or Training Results header in row 1.'
-}
-liveSheet.onchange=()=>{
-  liveId=liveSheet.value
-  fallbackNote=''
-  revision++
-  busy=false
-  previous=undefined
-  $('#sheetNote').textContent=$('#last').textContent=$('#scope').textContent=''
-  display({missing:[],ambiguous:[],rows:[]},true)
-  content.textContent='Loading worksheet…'
-  sync()
-}
+let localSheets=null,worker=null
 function display(data,resetFilters=false){
   if(resetFilters)clearFilters()
   unavailable=new Set([...data.missing,...data.ambiguous])
@@ -485,7 +459,7 @@ function showSheet(){
   const sheet=localSheets[worksheet.selectedIndex]
   previous='local'
   display(sheet,true)
-  $('#last').textContent=sheet.rows.length+' records loaded in this tab. Reloading returns to Google Sheets.'
+  $('#last').textContent=sheet.rows.length+(sheet.rows.length===1?' record':' records')+' loaded in this tab. Reloading clears the file.'
 }
 worksheet.onchange=showSheet
 importButton.onclick=()=>picker.click()
@@ -506,106 +480,41 @@ picker.onchange=()=>{
       $('#importError').textContent=error
       return
     }
-    revision++
-    clearTimeout(timer)
-    busy=refresh.disabled=false
     localSheets=sheets
-    $('#livePicker').hidden=true
-    $('#sheetNote').textContent=''
     worksheet.replaceChildren(...sheets.map((sheet,i)=>new Option(sheet.name,i)))
     worksheet.hidden=sheets.length===1
     $('#filename').textContent=file.name
     $('#local').hidden=false
     $('#source').textContent='Local file'
-    refresh.hidden=true
     $('#state').className=''
     $('#state').textContent='Imported'
     $('#error').textContent=''
     showSheet()
   }
   try{
-    worker=new Worker('/import-worker.js')
+    worker=new Worker(workerURL)
     worker.onmessage=event=>finish(event.data)
     worker.onerror=()=>finish({error:'File import failed. Check the file and try again.'})
     worker.postMessage(file)
   }catch{finish({error:'The browser could not start the file reader.'})}
 }
-$('#live').onclick=()=>{
-  revision++
+$('#clearFile').onclick=()=>{
   localSheets=null
   previous=undefined
   rows=[]
   worksheet.replaceChildren()
   $('#filename').textContent=$('#importError').textContent=$('#last').textContent=$('#scope').textContent=''
   $('#local').hidden=true
-  $('#livePicker').hidden=!liveSheet.options.length
-  $('#source').textContent='Google Sheets'
-  refresh.hidden=false
-  failures=0
-  reset.click()
-  content.textContent='Loading Google Sheets...'
-  sync()
+  $('#source').textContent='Local files'
+  $('#state').textContent='Ready to import'
+  display({missing:[],ambiguous:[],rows:[]},true)
 }
-async function sync(){
-  if(busy||locked||localSheets)return
-  const requestRevision=revision
-  clearTimeout(timer)
-  busy=refresh.disabled=true
-  const started=Date.now()
-  $('#state').textContent='Syncing\u2026'
-  try{
-    const query=liveId?'?sheet='+encodeURIComponent(liveId):''
-    const response=await fetch('/api/records'+query,{cache:'no-store',signal:AbortSignal.timeout(12000)})
-    if(locked||revision!==requestRevision)return
-    if(response.status===401){locked=true;location.replace('/');return}
-    if(response.status===429)failures=Math.max(3,failures)
-    const data=await response.json()
-    if(locked||revision!==requestRevision)return
-    if(!response.ok)throw Error(data.error)
-    const changed=liveId!==data.selected
-    updateWorksheets(data)
-    const serialized=JSON.stringify([liveId,data.rows,data.missing,data.ambiguous])
-    if(serialized!==previous){
-      previous=serialized
-      display(data,changed)
-    }
-    failures=0
-    $('#last').textContent='Last synced \u00b7 '+new Date(data.syncedAt).toLocaleString()+' \u00b7 Checks every 5 seconds'
-    $('#error').textContent=''
-    $('#state').className=''
-    $('#state').textContent='Connected'
-  }catch(error){
-    if(locked||revision!==requestRevision)return
-    failures++
-    $('#state').textContent='Disconnected'
-    $('#state').className='bad'
-    $('#error').textContent=(error.message||'Connection failed.')+' Retrying automatically.'
-    if(!previous)content.textContent='Waiting for Google Sheets\u2026'
-  }finally{
-    if(revision!==requestRevision)return
-    busy=refresh.disabled=false
-    if(!locked)timer=setTimeout(sync,failures?Math.min(60000,5000*2**(failures-1)):Math.max(500,5000-(Date.now()-started)))
-  }
-}
-refresh.onclick=sync
-async function lock(){
+$('#lock').onclick=()=>location.reload()
+window.addEventListener('pagehide',()=>{
   locked=true
   stopExport()
   worker?.terminate()
-  clearTimeout(timer)
-  document.body.replaceChildren(node('p','Locking\u2026'))
-  try{
-    const response=await fetch('/api/records?action=logout',{method:'POST',signal:AbortSignal.timeout(8000)})
-    if(!response.ok)throw Error()
-    location.replace('/')
-  }catch{
-    const retry=node('button','Retry lock')
-    retry.onclick=lock
-    document.body.replaceChildren(node('p','Could not end the session. Clear site cookies or retry.'),retry)
-  }
-}
-$('#lock').onclick=lock
-window.addEventListener('pagehide',()=>{locked=true;clearTimeout(timer);document.body.replaceChildren()})
+  document.body.replaceChildren()
+})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 render()
-sync()

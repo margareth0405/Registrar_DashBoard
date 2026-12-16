@@ -8,7 +8,7 @@
 <aside>
 <div class="brand"><b>R</b> Registrar office</div>
 <nav aria-label="Dashboard"></nav>
-<small id="source">Google Sheets · Read only</small>
+<small id="source">Local files</small>
 <button id="lock">Lock dashboard</button>
 </aside>
 <main>
@@ -18,20 +18,16 @@
 <button id="export" type="button" aria-haspopup="dialog" disabled>Export</button>
 </div>
 <input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
-<span id="state" role="status">Loading…</span><button id="refresh">↻ Refresh Data</button></div></header>
+<span id="state" role="status">Ready to import</span></div></header>
 <div id="local" hidden>
   <strong id="filename"></strong>
   <select id="worksheet" aria-label="Worksheet"></select>
-  <button id="live">Back to Google Sheets</button>
+  <button id="clearFile">Clear file</button>
 </div>
 <p id="importError" role="alert"></p>
 <div class="sync-row">
-  <label id="livePicker" hidden>Google Sheets worksheet
-    <select id="liveSheet"></select>
-  </label>
   <div id="last"></div>
 </div>
-<p id="sheetNote" role="status"></p>
 <p id="error" role="alert"></p>
 <section class="box periods" aria-label="Date filters">
 <p id="filter-hint">Type to search or open a list to pick an option. Press Enter to apply.</p>

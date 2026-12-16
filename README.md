@@ -1,25 +1,6 @@
 # Registrar monitoring and analytics
 
-Node.js, Chart.js and one Vercel Function with read-only Sheets access.
-Only the login screen and static assets are public. Dashboard HTML and records require authentication.
-No database is required.
-
-## Connect Google Sheets
-
-1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project.
-2. Open the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) in that project and click Enable.
-3. Under IAM & Admin → Service Accounts, create a dedicated service account. Skip project roles and domain delegation.
-4. Open the account → Keys → Add key → Create new key → JSON. Keep the downloaded file outside the repository. See [Google's credential guide](https://developers.google.com/workspace/guides/create-credentials).
-5. Open [the supplied spreadsheet](https://docs.google.com/spreadsheets/d/1yLhzayXPcbaVMkD7oTdlzr_jQ04GGVk_8kZUjhjznFY/edit). Share it with the JSON client_email as Viewer. For personal data, set General access to Restricted and review existing viewers before use. Anyone with link access can bypass website login by opening the sheet directly.
-6. Use one heading per field in row 1 in any order. Data starts on row 2. Only the 17 recognized fields are returned. Unavailable metrics are labeled or omitted from charts. Do not interpret zeros for unavailable fields as verified totals.
-
-## Live worksheets
-
-Use **Google Sheets worksheet** to switch tabs. The dashboard starts on Sheet1 when available, otherwise the first eligible tab. Switching resets filters. To add a batch, copy the header row into a new visible tab in the same spreadsheet and add its records. The next sync picks it up automatically. Renaming a tab preserves the selection during the session.
-
-Each visible grid tab with an unambiguous ULI, Date Started or Training Results column is available to dashboard users. Header aliases also work. Keep unrelated or confidential records in a separate spreadsheet. The server reads the workbook in one request per sync, so large workbooks may take longer.
-
-**All Sheets** combines eligible tabs, including repeat rows. Avoid duplicate copies of the same batch. Choose **Unique Trainees** to count distinct ULIs across tabs. Use matching headers for comparable totals. A warning identifies columns unavailable on some tabs. Exports follow the selected source.
+Open **Registrar.html** directly in Edge or Chrome and enter your dashboard password. Import a workbook or CSV. Locking or reloading clears the current data. Keep the original files and exports private. The password protects the generated dashboard, not separate spreadsheets.
 
 ## Worksheet headers
 
@@ -66,45 +47,12 @@ Sign in and choose **Import Excel / CSV**. Select a .xlsx, .xls, .xlsm or .csv f
 
 Choose a worksheet beside the filename if the workbook contains multiple visible sheets with recognized data. The dashboard displays one worksheet at a time. It ignores hidden sheets and does not execute macros. CSV supports comma, semicolon and tab delimiters.
 
-Import runs in this browser tab. It pauses automatic Sheets updates and resets filters. A failed import keeps the previous view. Select **Back to Google Sheets** or reload to discard the local data and resume live updates. No spreadsheet file is uploaded or written to Google Sheets.
+Import runs in this browser tab and resets filters. A failed import keeps the previous view. Choose Clear file to discard imported data.
 
 ## Export Excel or CSV
 
 Select **Export** beside **Import**. Choose the current view or every record in the active worksheet, then choose Excel or CSV and select **Download**. The counts show training rows, including repeat enrollments. The current view respects active filters and the Scholarships page's enrollment scope. Downloads include recognized columns only. Excel keeps identifiers as text. CSV readers may automatically convert numbers, so import ULI as text when opening a CSV in Excel. Formula-like CSV values are prefixed with an apostrophe. Files are created in the browser.
 
-## Local setup
+## Rebuilding after changes
 
-Install Node.js 24 LTS. From the project folder in PowerShell run
-
-```powershell
-npm.cmd ci
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Edit .env locally. Keep the supplied SPREADSHEET_ID or use GOOGLE_SHEET_ID, which takes precedence. Set GOOGLE_CLIENT_EMAIL to client_email. Copy the entire quoted private_key value from the JSON into GOOGLE_PRIVATE_KEY, including its double quotes and escaped newlines, without the trailing comma. For new installations set DIRECTORY_PASSWORD to the random string you generated (minimum 8 characters, 20 or more recommended). Never commit or upload the JSON key or .env.
-
-Run `npm.cmd test` for mocked API tests and `npm.cmd start` to serve [the directory](http://127.0.0.1:3000). Restart after changing .env. Enter the directory password. Add, edit and remove a fictional row in Sheet1 and check the display after each sync. Last synced uses the viewer's local time.
-
-## VS Code shortcuts
-
-Open the project folder in VS Code. Allow automatic tasks for this workspace when prompted. If necessary, use Ctrl+Shift+P and select Tasks: Manage Automatic Tasks in Folder, then allow and reopen the folder.
-
-The server starts automatically and checks the sheet once. Open the printed URL and enter DIRECTORY_PASSWORD from .env to start five-second updates. Stop the automatic server before starting another on the same port.
-
-- **F5** starts the server with debugging.
-- **Ctrl+Shift+B** starts the server in the integrated terminal.
-- **Ctrl+C** stops the server when the running terminal has focus and no text is selected. **Shift+F5** also stops debugging.
-
-Both commands load .env if present. Restart after editing it. Open the URL printed in the terminal.
-
-## Vercel
-
-1. Push the project to a private Git repository without credentials. Import it via Vercel → Add New → Project.
-2. Select Other as the framework and Node.js 24. Keep the vercel.json settings. The build runs npm run build to copy Chart.js into public. The protected dashboard.html is bundled with [the Node.js function](https://vercel.com/docs/functions/runtimes/node-js) in api/records.js.
-3. Add all four environment variables in project settings for Production. Paste values without surrounding quotes. The private key accepts actual line breaks or literal backslash-n sequences. Keep secrets out of untrusted previews.
-4. Deploy, open the HTTPS URL and repeat the local check. Redeploy after changing variables.
-
-Share the password only with authorized viewers through a secure channel. Login exchanges it for an eight-hour signed HttpOnly session cookie. Lock clears displayed records and expires the browser cookie. Rotate the password when access changes. For individual revocation or auditing use an identity provider before deploying sensitive records.
-
-Each active tab polls every five seconds. Requests in flight are skipped and nearby reads can share a result within one server instance. After a failed sync the previous table stays visible while polling retries. Check sharing, credentials, tab name and [Sheets quotas](https://developers.google.com/workspace/sheets/api/limits) if errors persist. This setup is intended for a small audience.
+Use Node.js 22.9 or later and npm ci. Set DIRECTORY_PASSWORD in .env (at least 8 characters). Run npm run build to generate Registrar.html, then npm test. Rebuild after password changes. Older copies still use their original password. Keep .env private.

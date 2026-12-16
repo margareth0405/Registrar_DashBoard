@@ -33,18 +33,26 @@ for(const field of Object.keys(filters)){
   const label=node('label',labels[field])
   const control=controls[field]=node('select')
   control.id=field
-  control.onchange=()=>{filters[field]=control.value;render()}
+  control.onchange=()=>{if(field==='completion'&&control.value)applyFilter(field,control.value)
+    else {filters[field]=control.value;render()}}
   label.append(control)
   if(dateFilters.includes(field)){
     control.setAttribute('aria-label',labels[field])
     label.firstChild.remove()
     $(field.startsWith('start')?'#startPeriod':'#graduationPeriod').append(label)
-  }else $('#filters').append(label)
+  }else if(field==='method'||field==='population') $('#filters').append(label)
   searchControls[field]=searchable(control,labels[field])
 }
 const reset=node('button','Reset filters')
-reset.onclick=()=>{
+const shownMonths={start:new Set(),graduation:new Set()}
+const shownYears={start:'',graduation:''}
+function clearFilters(){
+  shownYears.start=shownYears.graduation=''
   for(const field in filters) filters[field]=''
+  for(const selection of Object.values(shownMonths))selection.clear()
+}
+reset.onclick=()=>{
+  clearFilters()
   options()
   render()
 }
@@ -122,7 +130,23 @@ function showFilters(){
     active.append(chip)
   }
 }
-function ring(grid,title,items,choose,centerText,caption){
+function chartFilter(field){
+  const source=controls[field]
+  if(!source.isConnected)return source.parentElement
+  // Several charts can share the delivery mode selection.
+  const label=node('label',labels[field])
+  const copy=source.cloneNode(true)
+  copy.id=field+'-'+charts.length
+  copy.value=source.value
+  copy.onchange=()=>{
+    source.value=copy.value
+    source.onchange()
+  }
+  label.append(copy)
+  searchable(copy,labels[field]).sync()
+  return label
+}
+function ring(grid,title,items,choose,centerText,caption,field){
   const total=items.reduce((sum,item)=>sum+item.n,0)
   if(!total)return
   const el=node('article','','box')
@@ -149,7 +173,10 @@ function ring(grid,title,items,choose,centerText,caption){
   })
   const body=node('div','','chart-body')
   body.append(frame,legend)
-  el.append(node('h2',title),body)
+  const heading=node('div','','chart-heading')
+  heading.append(node('h2',title))
+  if(field)heading.append(chartFilter(field))
+  el.append(heading,body)
   grid.append(el)
   const center={id:'center',afterDraw(chart){
     const {ctx,chartArea:{left,right,top,bottom}}=chart
@@ -182,18 +209,87 @@ function dist(grid,title,list,field){
   if(!available(field))return
   const {items,overlap}=distribution(list,field,unique)
   items.sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label))
-  ring(grid,title,items,item=>applyFilter(field,key(item.label)),undefined,overlap?'memberships':unit)
+  ring(grid,title,items,item=>applyFilter(field,key(item.label)),undefined,overlap?'memberships':unit,field)
   if(overlap)grid.lastElementChild.append(node('p','Percentages count each trainee once per category.'))
 }
+document.addEventListener('click',event=>{
+  for(const menu of document.querySelectorAll('.month-menu[open]')){
+    if(!menu.contains(event.target))menu.open=false
+  }
+})
 function monthRing(grid,list,period,title){
   const field=period+'Month'
-  const {items,overlap}=distribution(list,field,unique)
-  if(!items.length)return
+  const yearField=period+'Year'
+  const years=[...new Set(list.map(row=>row[yearField]).filter(Boolean))].sort().reverse()
+  if(!years.length)return
+  const year=years.includes(shownYears[period])?shownYears[period]:''
+  const records=year?list.filter(row=>row[yearField]===year):list
+  const {items,overlap}=distribution(records,field,unique)
   items.sort((a,b)=>Number(a.label)-Number(b.label))
-  const year=filters[period+'Year']||'all years'
-  ring(grid,title+' \u00b7 '+year,items.map(item=>({...item,value:item.label,colorIndex:Number(item.label)-1,label:months[Number(item.label)-1]})),
-    item=>applyFilter(field,item.value),undefined,overlap?'memberships':unit)
-  if(overlap)grid.lastElementChild.append(node('p','Each trainee counts once per month.'))
+  const heading=title
+  const selection=shownMonths[period]
+  const visible=items.filter(item=>!selection.size||selection.has(item.label))
+  if(visible.length){
+    ring(grid,heading,visible.map(item=>({...item,value:item.label,colorIndex:Number(item.label)-1,label:months[Number(item.label)-1]})),
+      item=>applyFilter(field,item.value),undefined,overlap?'memberships':unit)
+    if(overlap)grid.lastElementChild.append(node('p','Each trainee counts once per month.'))
+  }else{
+    const empty=node('article','','box')
+    const header=node('div','','chart-heading')
+    header.append(node('h2',heading))
+    empty.append(header,node('p','No records for this selection. Try another month or year.'))
+    grid.append(empty)
+  }
+  const picker=node('div','','month-picker')
+  picker.setAttribute('role','group')
+  picker.setAttribute('aria-label',title+' — months to show')
+  const menu=node('details','','month-menu')
+  const summary=node('summary',selection.size===0?'All months':selection.size===1?months[Number([...selection][0])-1]:selection.size+' months')
+  summary.id=period+'-months'
+  const panel=node('div','','month-panel')
+  const all=node('button','All months')
+  panel.append(all)
+  const checks=[]
+  months.forEach((name,i)=>{
+    const value=String(i+1)
+    if(!selection.has(value)&&!items.some(item=>item.label===value))return
+    const label=node('label',name)
+    const check=node('input')
+    check.type='checkbox'
+    check.value=value
+    label.prepend(check)
+    checks.push(check)
+    panel.append(label)
+  })
+  menu.ontoggle=()=>{
+    if(menu.open)for(const check of checks)check.checked=selection.has(check.value)
+  }
+  menu.onkeydown=event=>{
+    if(event.key==='Escape'){menu.open=false;summary.focus()}
+  }
+  const apply=node('button','Apply')
+  all.onclick=apply.onclick=event=>{
+    selection.clear()
+    if(event.currentTarget===apply)for(const check of checks)if(check.checked)selection.add(check.value)
+    render()
+    document.getElementById(summary.id)?.focus({preventScroll:true})
+  }
+  panel.append(apply)
+  menu.append(summary,panel)
+  const yearSelect=node('select')
+  yearSelect.id=period+'-chart-year'
+  yearSelect.setAttribute('aria-label',title+' year')
+  if(years.length>1)yearSelect.add(new Option('All years',''))
+  for(const y of years)yearSelect.add(new Option(y,y))
+  yearSelect.value=years.length===1?years[0]:year
+  yearSelect.disabled=years.length===1
+  yearSelect.onchange=()=>{
+    shownYears[period]=yearSelect.value
+    render()
+    document.getElementById(yearSelect.id)?.focus({preventScroll:true})
+  }
+  picker.append(menu,yearSelect)
+  grid.lastElementChild.querySelector('.chart-heading').append(picker)
 }
 function trainingView(selected,base){
   const t=training(selected,base,unique)
@@ -215,7 +311,7 @@ function trainingView(selected,base){
   if(rate)ring(grid,'Graduation rate',[
     {label:'Completed',n:t.finished,value:'Completed'},
     {label:'Other enrolled',n:t.denominator-t.finished,value:'Other enrolled'}
-  ],item=>applyFilter('completion',item.value),t.rate+'%','of enrolled')
+  ],item=>applyFilter('completion',item.value),t.rate+'%','of enrolled','completion')
   dist(grid,'Delivery mode',selected,'mode')
   if(page===1){
     dist(grid,'Enrollment by delivery mode',selected.filter(enrolled),'mode')
@@ -352,7 +448,7 @@ const refresh=$('#refresh')
 const picker=$('#file'), importButton=$('#import'), worksheet=$('#worksheet')
 let localSheets=null,worker=null,revision=0
 function display(data,resetFilters=false){
-  if(resetFilters)for(const field in filters)filters[field]=''
+  if(resetFilters)clearFilters()
   unavailable=new Set([...data.missing,...data.ambiguous])
   rows=prepare(data.rows)
   options()

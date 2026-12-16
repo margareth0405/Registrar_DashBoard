@@ -1,5 +1,5 @@
 ﻿import {searchable} from './search-filter.js'
-import {months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
+import {worksheetViews,months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
   distribution,scholar,programRows,enrolled,graduated} from './analytics.js'
 
 const $=selector=>document.querySelector(selector)
@@ -457,8 +457,9 @@ function display(data,resetFilters=false){
 }
 function showSheet(){
   const sheet=localSheets[worksheet.selectedIndex]
-  previous='local'
+  previous=live?'google':'local'
   display(sheet,true)
+  if(live){showSync();return}
   $('#last').textContent=sheet.rows.length+(sheet.rows.length===1?' record':' records')+' loaded in this tab. Reloading clears the file.'
 }
 worksheet.onchange=showSheet
@@ -480,6 +481,10 @@ picker.onchange=()=>{
       $('#importError').textContent=error
       return
     }
+    live=false
+    refresh.disabled=false
+    refresh.textContent='Use Google Sheets'
+    $('#clearFile').textContent='Clear file'
     localSheets=sheets
     worksheet.replaceChildren(...sheets.map((sheet,i)=>new Option(sheet.name,i)))
     worksheet.hidden=sheets.length===1
@@ -499,6 +504,9 @@ picker.onchange=()=>{
   }catch{finish({error:'The browser could not start the file reader.'})}
 }
 $('#clearFile').onclick=()=>{
+  live=false
+  refresh.disabled=false
+  refresh.textContent='Use Google Sheets'
   localSheets=null
   previous=undefined
   rows=[]
@@ -508,6 +516,54 @@ $('#clearFile').onclick=()=>{
   $('#source').textContent='Local files'
   $('#state').textContent='Ready to import'
   display({missing:[],ambiguous:[],rows:[]},true)
+}
+const refresh=$('#refresh')
+let live=!!liveToken,syncedAt,skipped=[]
+function showSync(){
+  const sheet=localSheets[worksheet.selectedIndex]
+  const notes=[]
+  if(sheet.partial?.length)notes.push('Unavailable on some tabs: '+sheet.partial.join(', '))
+  if(skipped.length)notes.push('Skipped tabs without recognized headers: '+skipped.join(', '))
+  $('#last').textContent=rows.length+' records | Last synced '+new Date(syncedAt).toLocaleTimeString()+' | Refreshes every minute'+notes.map(n=>' | '+n).join('')
+}
+async function sync(){
+  if(locked||refresh.disabled||exportDialog.open)return
+  const original=localSheets
+  refresh.disabled=true
+  $('#state').textContent='Reading Google Sheets...'
+  try{
+    const response=await fetch('/records',{headers:{Authorization:'Bearer '+liveToken},redirect:'error',signal:AbortSignal.timeout(45000)})
+    if(!response.ok)throw Error()
+    const data=await response.json()
+    if(locked||original!==localSheets)return
+    const current=live&&localSheets?.[worksheet.selectedIndex]?.id
+    const views=worksheetViews(data.sheets)
+    const active=views.find(s=>s.id===current)||views[0]
+    skipped=data.skipped||[]
+    live=true
+    previous='google'
+    localSheets=views
+    syncedAt=data.syncedAt
+    worksheet.replaceChildren(...localSheets.map(s=>new Option(s.name,s.id)))
+    worksheet.value=active.id
+    worksheet.hidden=localSheets.length===1
+    $('#local').hidden=false
+    $('#clearFile').textContent='Disconnect'
+    $('#filename').textContent=$('#source').textContent='Google Sheets'
+    refresh.textContent='Refresh Sheets'
+    display(active,current!==active.id)
+    showSync()
+    $('#state').textContent=current&&current!==active.id?'Tab unavailable | Showing '+active.name:'Connected'
+    $('#importError').textContent=''
+  }catch{
+    if(!locked&&original===localSheets)$('#state').textContent='Sync failed | '+(rows.length?'Showing previous data':'Check connection and retry')
+  }finally{refresh.disabled=false}
+}
+if(live){
+  refresh.hidden=false
+  refresh.onclick=sync
+  sync()
+  setInterval(()=>{if(live)sync()},60000)
 }
 $('#lock').onclick=()=>location.reload()
 window.addEventListener('pagehide',()=>{

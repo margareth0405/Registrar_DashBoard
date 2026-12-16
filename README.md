@@ -1,6 +1,8 @@
 # Registrar monitoring and analytics
 
-Open **Registrar.html** directly in Edge or Chrome and enter your dashboard password. Import a workbook or CSV. Locking or reloading clears the current data. Keep the original files and exports private. The password protects the generated dashboard, not separate spreadsheets.
+Open this folder in VS Code and press F5 to launch Registrar Live in your browser. Shift+F5 stops the debug session. Alternatively run `node --env-file=.env server.js` and open http://127.0.0.1:3187/. Use one launch method at a time. Google Sheets refreshes every minute. Importing a file pauses sync until you select Use Google Sheets or sign in again.
+
+For offline use, open **Registrar.html** directly in Edge or Chrome and enter your dashboard password. Import a workbook or CSV. Locking or reloading clears the current data. Keep the original files and exports private. The password protects the generated dashboard, not separate spreadsheets.
 
 ## Worksheet headers
 
@@ -56,3 +58,9 @@ Select **Export** beside **Import**. Choose the current view or every record in 
 ## Rebuilding after changes
 
 Use Node.js 22.9 or later and npm ci. Set DIRECTORY_PASSWORD in .env (at least 8 characters). Run npm run build to generate Registrar.html, then npm test. Rebuild after password changes. Older copies still use their original password. Keep .env private.
+
+## Adding worksheet tabs
+
+Create a visible tab in the connected Google spreadsheet. Copy the heading row into row 1 and put records below it. Keep ULI as plain text. Columns can be reordered. At least one of ULI, Date Started or Training Results must be recognized and unambiguous. Keep summaries and backup copies hidden to exclude them.
+
+Choose Refresh Sheets or wait one minute. With multiple compatible tabs, use the worksheet selector to choose one or All worksheets. Refresh keeps your selection by tab ID even after renaming. If it disappears, the first available tab is shown. Combined totals and exports include repeat rows. Unique Trainees counts each nonempty ULI once across the selection. A warning identifies fields missing on some tabs.

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node --env-file-if-exists=.env build.js",
-    "test": "node --test"
+    "test": "node --test",
+    "start": "node --env-file=.env server.js"
   },
   "engines": {
     "node": ">=22.9"
@@ -12,6 +13,7 @@
   "dependencies": {
     "@e965/xlsx": "0.20.3",
     "chart.js": "^4.6.3",
-    "papaparse": "5.5.3"
+    "papaparse": "5.5.3",
+    "google-auth-library": "^11.4.0"
   }
 }

@@ -162,3 +162,18 @@ export function quality(rows){
     'ULIs with conflicting sex values':conflicts.size
   }
 }
+
+// Keep every training record. Unique counts are calculated after combining tabs.
+export function worksheetViews(sheets){
+  if(sheets.length<2)return sheets
+  const populated=sheets.filter(s=>s.rows.length)
+  const sources=populated.length?populated:sheets
+  const missing=[],partial=[]
+  for(const label of Object.values(fields)){
+    const absent=sources.filter(s=>s.missing.includes(label)||s.ambiguous.includes(label))
+    if(absent.length===sources.length)missing.push(label)
+    else if(absent.length)partial.push(label)
+  }
+  return [...sheets,{id:'all',name:'All worksheets ('+sheets.length+')',
+    rows:sheets.flatMap(s=>s.rows),missing,partial,ambiguous:[]}]
+}

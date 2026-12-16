@@ -95,3 +95,8 @@ test('explicit graduation date takes priority over the scheduled finish date',()
   assert.equal(data[0].graduationMonth,'3')
   assert.equal(data[0].graduationYear,'2026')
 })
+
+test('multiple chart choices match either value and respect other fields',()=>{
+  const rows=[{course:'A',program:'X'},{course:'B',program:'X'},{course:'C',program:'X'},{course:'A',program:'Y'}]
+  assert.deepEqual(select(rows,{course:new Set(['a','b']),program:'x'}).selected,rows.slice(0,2))
+})

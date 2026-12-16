@@ -1,4 +1,4 @@
-﻿import {searchable} from './search-filter.js'
+import {searchable} from './search-filter.js'
 import {worksheetViews,months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
   distribution,scholar,programRows,enrolled,graduated} from './analytics.js'
 
@@ -71,10 +71,12 @@ function options(){
     }
     const values=fixed[field]||['All',
       ...new Set(rows.map(r=>r[field]).filter(Boolean).sort((a,b)=>a.localeCompare(b)))]
-    const current=filters[field], prior=control.selectedOptions[0]?.textContent
+    const current=filters[field], prior=new Map(Array.from(control.options,o=>[o.value,o.text]))
     control.replaceChildren(...values.map((text,i)=>new Option(text,i===0?'':filterFields.includes(field)?key(text):text)))
-    if(current && !Array.from(control.options).some(o=>o.value===current)) control.add(new Option(prior||current,current))
-    control.value=current
+    const selected=current instanceof Set?[...current]:current?[current]:[]
+    const availableValues=new Set(Array.from(control.options,o=>o.value))
+    for(const value of selected)if(!availableValues.has(value))control.add(new Option(prior.get(value)||value,value))
+    control.value=selected.length===1?selected[0]:''
     control.parentElement.hidden=filterFields.includes(field)&&!current&&!rows.some(r=>r[field])
   }
 }
@@ -123,7 +125,7 @@ function showFilters(){
   active.replaceChildren()
   for(const [field,value] of Object.entries(filters)){
     if(!value)continue
-    const text=labels[field]+' \u00b7 '+controls[field].selectedOptions[0].textContent
+    const text=value instanceof Set?labels[field]+' \u00b7 '+value.size+' selected':labels[field]+' \u00b7 '+controls[field].selectedOptions[0].textContent
     const chip=node('button',text+' \u00d7')
     chip.setAttribute('aria-label','Remove filter '+text)
     chip.onclick=()=>applyFilter(field,value)
@@ -132,6 +134,18 @@ function showFilters(){
 }
 function chartFilter(field){
   const source=controls[field]
+  if(filterFields.includes(field)&&(source.options.length>4||filters[field] instanceof Set)){
+    const choices=Array.from(source.options).slice(1)
+    const current=filters[field]
+    const selection=new Set(current instanceof Set?current:current?[current]:[])
+    const wrapper=node('div','','category-picker')
+    wrapper.append(node('span',labels[field]),choiceMenu(field+'-'+charts.length,labels[field],
+      source.options[0].text,choices,selection,()=>{
+        filters[field]=selection.size>1?selection:[...selection][0]||''
+        source.value=selection.size===1?filters[field]:''
+      }))
+    return wrapper
+  }
   if(!source.isConnected)return source.parentElement
   // Several charts can share the delivery mode selection.
   const label=node('label',labels[field])
@@ -217,6 +231,55 @@ document.addEventListener('click',event=>{
     if(!menu.contains(event.target))menu.open=false
   }
 })
+function choiceMenu(id,title,allText,choices,selection,commit,plural='selected'){
+  const menu=node('details','','month-menu')
+  const caption=selection.size===0?allText:selection.size===1?
+    choices.find(o=>selection.has(o.value))?.text:selection.size+' '+plural
+  const summary=node('summary')
+  summary.append(node('span',caption))
+  summary.id=id
+  summary.setAttribute('aria-label',title+' \u00b7 '+caption)
+  const panel=node('div','','month-panel')
+  const all=node('button',allText)
+  panel.append(all)
+  const checks=[]
+  const search=node('input')
+  search.type='search'
+  search.placeholder='Search '+title.toLowerCase()
+  search.setAttribute('aria-label',search.placeholder)
+  if(plural!=='months')panel.append(search)
+  choices.forEach(({text:name,value})=>{
+    const label=node('label',name)
+    const check=node('input')
+    check.type='checkbox'
+    check.value=value
+    label.prepend(check)
+    checks.push(check)
+    panel.append(label)
+  })
+  search.oninput=()=>{
+    for(const check of checks)check.parentElement.hidden=!key(check.parentElement.textContent).includes(key(search.value))
+  }
+  menu.ontoggle=()=>{
+    search.value=""
+    search.oninput()
+    if(menu.open)for(const check of checks)check.checked=selection.has(check.value)
+  }
+  menu.onkeydown=event=>{
+    if(event.key==='Escape'){menu.open=false;summary.focus()}
+  }
+  const apply=node('button','Apply')
+  all.onclick=apply.onclick=event=>{
+    selection.clear()
+    if(event.currentTarget===apply)for(const check of checks)if(check.checked)selection.add(check.value)
+    commit()
+    render()
+    document.getElementById(summary.id)?.focus({preventScroll:true})
+  }
+  panel.append(apply)
+  menu.append(summary,panel)
+  return menu
+}
 function monthRing(grid,list,period,title){
   const field=period+'Month'
   const yearField=period+'Year'
@@ -243,39 +306,9 @@ function monthRing(grid,list,period,title){
   const picker=node('div','','month-picker')
   picker.setAttribute('role','group')
   picker.setAttribute('aria-label',title+' — months to show')
-  const menu=node('details','','month-menu')
-  const summary=node('summary',selection.size===0?'All months':selection.size===1?months[Number([...selection][0])-1]:selection.size+' months')
-  summary.id=period+'-months'
-  const panel=node('div','','month-panel')
-  const all=node('button','All months')
-  panel.append(all)
-  const checks=[]
-  months.forEach((name,i)=>{
-    const value=String(i+1)
-    if(!selection.has(value)&&!items.some(item=>item.label===value))return
-    const label=node('label',name)
-    const check=node('input')
-    check.type='checkbox'
-    check.value=value
-    label.prepend(check)
-    checks.push(check)
-    panel.append(label)
-  })
-  menu.ontoggle=()=>{
-    if(menu.open)for(const check of checks)check.checked=selection.has(check.value)
-  }
-  menu.onkeydown=event=>{
-    if(event.key==='Escape'){menu.open=false;summary.focus()}
-  }
-  const apply=node('button','Apply')
-  all.onclick=apply.onclick=event=>{
-    selection.clear()
-    if(event.currentTarget===apply)for(const check of checks)if(check.checked)selection.add(check.value)
-    render()
-    document.getElementById(summary.id)?.focus({preventScroll:true})
-  }
-  panel.append(apply)
-  menu.append(summary,panel)
+  const choices=months.map((text,i)=>({text,value:String(i+1)}))
+    .filter(o=>selection.has(o.value)||items.some(item=>item.label===o.value))
+  const menu=choiceMenu(period+'-months',title,'All months',choices,selection,()=>{},'months')
   const yearSelect=node('select')
   yearSelect.id=period+'-chart-year'
   yearSelect.setAttribute('aria-label',title+' year')

@@ -193,3 +193,9 @@ nav button{text-align:center;padding:9px 6px}
 #filter-options .highlight,#filter-options [role=option]:hover{background:var(--tint);color:var(--accent)}
 #filter-options [role=status]{color:var(--muted)}
 @media(max-width:680px){.search-filter input{font-size:16px;padding-right:26px}}
+.category-picker{width:min(100%,210px);font-size:13px;font-weight:600}
+.category-picker .month-panel{right:0;left:auto;width:100%;overflow-wrap:anywhere}
+.month-menu summary span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.month-menu summary::after,.month-panel input[type=checkbox]{flex:none}
+.month-panel input[type=search]{width:100%;height:auto;margin:5px 0;padding:8px}
+.month-panel label[hidden]{display:none}

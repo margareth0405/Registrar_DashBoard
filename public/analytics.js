@@ -118,7 +118,10 @@ export function training(rows,base,unique){
 export const filterFields=['mode','sex','status',...dynamic]
 export function select(rows,filters){
   let base=rows.filter(r=>dateFilters.every(f=>!filters[f]||r[f]===String(filters[f])) &&
-    filterFields.every(f=>!filters[f]||key(r[f])===filters[f]))
+    filterFields.every(f=>{
+      const value=filters[f]
+      return !value||(value instanceof Set?value.has(key(r[f])):key(r[f])===value)
+    }))
   if(filters.completion){
     const finished=filters.method?new Set(base.filter(r=>r.enrolled&&r.graduated).map(r=>r.uli)):null
     base=base.filter(r=>r.enrolled&&(filters.completion==='Completed'?r.graduated:

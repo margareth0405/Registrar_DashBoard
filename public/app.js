@@ -1,4 +1,3 @@
-import {searchable} from './search-filter.js'
 import {worksheetViews,months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
   distribution,scholar,programRows,enrolled,graduated} from './analytics.js'
 
@@ -23,31 +22,17 @@ const fixed={
 }
 const labels={...fields,startMonth:'Start month',startYear:'Start year',graduationMonth:'Graduation month',graduationYear:'Graduation year',venue:'Training venue',completion:'Enrollment outcome',population:'Population',method:'Counting method',mode:'Delivery mode',course:'Course',
   sex:'Sex',status:'Scholarship status',program:'Scholarship program'}
-const controls={},searchControls={}
+const choicesByField={}
 for(const [index,name] of pages.entries()){
   const tab=node('button',name)
   tab.onclick=()=>{page=index;render();window.scrollTo(0,0)}
   $('nav').append(tab)
 }
-for(const field of Object.keys(filters)){
-  const label=node('label',labels[field])
-  const control=controls[field]=node('select')
-  control.id=field
-  control.onchange=()=>{if(field==='completion'&&control.value)applyFilter(field,control.value)
-    else {filters[field]=control.value;render()}}
-  label.append(control)
-  if(dateFilters.includes(field)){
-    control.setAttribute('aria-label',labels[field])
-    label.firstChild.remove()
-    $(field.startsWith('start')?'#startPeriod':'#graduationPeriod').append(label)
-  }else if(field==='method'||field==='population') $('#filters').append(label)
-  searchControls[field]=searchable(control,labels[field])
-}
 const reset=node('button','Reset filters')
 const shownMonths={start:new Set(),graduation:new Set()}
-const shownYears={start:'',graduation:''}
+const shownYears={start:new Set(),graduation:new Set()}
 function clearFilters(){
-  shownYears.start=shownYears.graduation=''
+  for(const selection of Object.values(shownYears))selection.clear()
   for(const field in filters) filters[field]=''
   for(const selection of Object.values(shownMonths))selection.clear()
 }
@@ -57,27 +42,29 @@ reset.onclick=()=>{
   render()
 }
 $('.filter-footer').append(reset)
+function selectedValues(value){
+  return new Set(value instanceof Set?value:value?[value]:[])
+}
 function options(){
-  for(const [field,control] of Object.entries(controls)){
-    if(dateFilters.includes(field)){
-      const isMonth=field.endsWith('Month')
-      const years=[...new Set(rows.map(row=>row[field]).filter(Boolean))].sort().reverse()
-      const choices=isMonth?months.map((month,i)=>new Option(month,String(i+1))):years.map(year=>new Option(year,year))
-      if(!isMonth&&filters[field]&&!years.includes(filters[field]))choices.push(new Option(filters[field],filters[field]))
-      control.replaceChildren(new Option(isMonth?'All months':'All years',''),...choices)
-      control.value=filters[field]
-      control.disabled=!years.length&&!filters[field]
-      continue
+  for(const field of Object.keys(filters)){
+    const previous=choicesByField[field]?.choices||[]
+    let allText,choices
+    if(field.endsWith('Month')){
+      allText='All months'
+      choices=months.map((text,i)=>({text,value:String(i+1)}))
+    }else if(field.endsWith('Year')){
+      allText='All years'
+      choices=[...new Set(rows.map(r=>r[field]).filter(Boolean))].sort().reverse().map(value=>({text:value,value}))
+    }else{
+      const [all,...values]=fixed[field]||['All',...new Set(rows.map(r=>r[field]).filter(Boolean).sort((a,b)=>a.localeCompare(b)))]
+      allText=all
+      choices=values.map(text=>({text,value:filterFields.includes(field)?key(text):text}))
+      if(field==='method')choices.unshift({text:all,value:''})
     }
-    const values=fixed[field]||['All',
-      ...new Set(rows.map(r=>r[field]).filter(Boolean).sort((a,b)=>a.localeCompare(b)))]
-    const current=filters[field], prior=new Map(Array.from(control.options,o=>[o.value,o.text]))
-    control.replaceChildren(...values.map((text,i)=>new Option(text,i===0?'':filterFields.includes(field)?key(text):text)))
-    const selected=current instanceof Set?[...current]:current?[current]:[]
-    const availableValues=new Set(Array.from(control.options,o=>o.value))
-    for(const value of selected)if(!availableValues.has(value))control.add(new Option(prior.get(value)||value,value))
-    control.value=selected.length===1?selected[0]:''
-    control.parentElement.hidden=filterFields.includes(field)&&!current&&!rows.some(r=>r[field])
+    for(const value of selectedValues(filters[field])){
+      if(!choices.some(o=>o.value===value))choices.push(previous.find(o=>o.value===value)||{text:value,value})
+    }
+    choicesByField[field]={allText,choices}
   }
 }
 options()
@@ -114,9 +101,8 @@ window.addEventListener('themechange',()=>{
 })
 function applyFilter(field,value){
   filters[field]=filters[field]===value?'':value
-  controls[field].value=filters[field]
   if(field==='completion'&&filters.completion==='Other enrolled'&&filters.population==='Graduated'){
-    controls.population.value=filters.population=''
+    filters.population=''
   }
   render()
 }
@@ -125,40 +111,24 @@ function showFilters(){
   active.replaceChildren()
   for(const [field,value] of Object.entries(filters)){
     if(!value)continue
-    const text=value instanceof Set?labels[field]+' \u00b7 '+value.size+' selected':labels[field]+' \u00b7 '+controls[field].selectedOptions[0].textContent
+    const text=value instanceof Set?labels[field]+' \u00b7 '+value.size+' selected':labels[field]+' \u00b7 '+choicesByField[field].choices.find(o=>o.value===value)?.text
     const chip=node('button',text+' \u00d7')
     chip.setAttribute('aria-label','Remove filter '+text)
     chip.onclick=()=>applyFilter(field,value)
     active.append(chip)
   }
 }
-function chartFilter(field){
-  const source=controls[field]
-  if(filterFields.includes(field)&&(source.options.length>4||filters[field] instanceof Set)){
-    const choices=Array.from(source.options).slice(1)
-    const current=filters[field]
-    const selection=new Set(current instanceof Set?current:current?[current]:[])
-    const wrapper=node('div','','category-picker')
-    wrapper.append(node('span',labels[field]),choiceMenu(field+'-'+charts.length,labels[field],
-      source.options[0].text,choices,selection,()=>{
-        filters[field]=selection.size>1?selection:[...selection][0]||''
-        source.value=selection.size===1?filters[field]:''
-      }))
-    return wrapper
-  }
-  if(!source.isConnected)return source.parentElement
-  // Several charts can share the delivery mode selection.
-  const label=node('label',labels[field])
-  const copy=source.cloneNode(true)
-  copy.id=field+'-'+charts.length
-  copy.value=source.value
-  copy.onchange=()=>{
-    source.value=copy.value
-    source.onchange()
-  }
-  label.append(copy)
-  searchable(copy,labels[field]).sync()
-  return label
+function filterMenu(field,id=field){
+  const {allText,choices}=choicesByField[field]
+  const selection=selectedValues(filters[field])
+  const menu=choiceMenu(id,labels[field],allText,choices,selection,()=>{
+    filters[field]=selection.size>1?selection:[...selection][0]||''
+    if(field==='completion'&&filters.completion==='Other enrolled'&&filters.population==='Graduated')filters.population=''
+  },'selected',field==='method')
+  if(dateFilters.includes(field))return menu
+  const wrapper=node('div','','category-picker')
+  wrapper.append(node('span',labels[field]),menu)
+  return wrapper
 }
 function ring(grid,title,items,choose,centerText,caption,field){
   const total=items.reduce((sum,item)=>sum+item.n,0)
@@ -189,7 +159,7 @@ function ring(grid,title,items,choose,centerText,caption,field){
   body.append(frame,legend)
   const heading=node('div','','chart-heading')
   heading.append(node('h2',title))
-  if(field)heading.append(chartFilter(field))
+  if(field)heading.append(filterMenu(field,field+'-'+charts.length))
   el.append(heading,body)
   grid.append(el)
   const center={id:'center',afterDraw(chart){
@@ -231,7 +201,7 @@ document.addEventListener('click',event=>{
     if(!menu.contains(event.target))menu.open=false
   }
 })
-function choiceMenu(id,title,allText,choices,selection,commit,plural='selected'){
+function choiceMenu(id,title,allText,choices,selection,commit,plural='selected',single=false){
   const menu=node('details','','month-menu')
   const caption=selection.size===0?allText:selection.size===1?
     choices.find(o=>selection.has(o.value))?.text:selection.size+' '+plural
@@ -241,17 +211,18 @@ function choiceMenu(id,title,allText,choices,selection,commit,plural='selected')
   summary.setAttribute('aria-label',title+' \u00b7 '+caption)
   const panel=node('div','','month-panel')
   const all=node('button',allText)
-  panel.append(all)
+  if(!single)panel.append(all)
   const checks=[]
   const search=node('input')
   search.type='search'
   search.placeholder='Search '+title.toLowerCase()
   search.setAttribute('aria-label',search.placeholder)
-  if(plural!=='months')panel.append(search)
+  if(plural==='selected'&&choices.length>3)panel.append(search)
   choices.forEach(({text:name,value})=>{
     const label=node('label',name)
     const check=node('input')
-    check.type='checkbox'
+    check.type=single?'radio':'checkbox'
+    if(single)check.name=id
     check.value=value
     label.prepend(check)
     checks.push(check)
@@ -263,7 +234,7 @@ function choiceMenu(id,title,allText,choices,selection,commit,plural='selected')
   menu.ontoggle=()=>{
     search.value=""
     search.oninput()
-    if(menu.open)for(const check of checks)check.checked=selection.has(check.value)
+    if(menu.open)for(const check of checks)check.checked=selection.has(check.value)||(single&&!selection.size&&!check.value)
   }
   menu.onkeydown=event=>{
     if(event.key==='Escape'){menu.open=false;summary.focus()}
@@ -285,8 +256,8 @@ function monthRing(grid,list,period,title){
   const yearField=period+'Year'
   const years=[...new Set(list.map(row=>row[yearField]).filter(Boolean))].sort().reverse()
   if(!years.length)return
-  const year=years.includes(shownYears[period])?shownYears[period]:''
-  const records=year?list.filter(row=>row[yearField]===year):list
+  const chosenYears=shownYears[period]
+  const records=chosenYears.size?list.filter(row=>chosenYears.has(row[yearField])):list
   const {items,overlap}=distribution(records,field,unique)
   items.sort((a,b)=>Number(a.label)-Number(b.label))
   const heading=title
@@ -309,19 +280,9 @@ function monthRing(grid,list,period,title){
   const choices=months.map((text,i)=>({text,value:String(i+1)}))
     .filter(o=>selection.has(o.value)||items.some(item=>item.label===o.value))
   const menu=choiceMenu(period+'-months',title,'All months',choices,selection,()=>{},'months')
-  const yearSelect=node('select')
-  yearSelect.id=period+'-chart-year'
-  yearSelect.setAttribute('aria-label',title+' year')
-  if(years.length>1)yearSelect.add(new Option('All years',''))
-  for(const y of years)yearSelect.add(new Option(y,y))
-  yearSelect.value=years.length===1?years[0]:year
-  yearSelect.disabled=years.length===1
-  yearSelect.onchange=()=>{
-    shownYears[period]=yearSelect.value
-    render()
-    document.getElementById(yearSelect.id)?.focus({preventScroll:true})
-  }
-  picker.append(menu,yearSelect)
+  const yearChoices=[...new Set([...years,...chosenYears])].sort().reverse().map(value=>({value,text:value}))
+  const yearMenu=choiceMenu(period+'-chart-year',title+' year','All years',yearChoices,chosenYears,()=>{},'years')
+  picker.append(menu,yearMenu)
   grid.lastElementChild.querySelector('.chart-heading').append(picker)
 }
 function trainingView(selected,base){
@@ -437,7 +398,11 @@ function render(){
     b.classList.toggle('active',i===page)
     b.setAttribute('aria-pressed',String(i===page))
   })
-  for(const control of Object.values(searchControls))control.sync()
+  for(const period of ['start','graduation']){
+    const group=$('#'+period+'Period')
+    group.replaceChildren(group.querySelector('legend'),filterMenu(period+'Month'),filterMenu(period+'Year'))
+  }
+  $('#filters').replaceChildren(filterMenu('population'),filterMenu('method'))
   exportButton.disabled=!rows.length
   exportView=[]
   const note=$('#dateNote')

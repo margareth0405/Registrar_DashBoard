@@ -100,3 +100,22 @@ test('multiple chart choices match either value and respect other fields',()=>{
   const rows=[{course:'A',program:'X'},{course:'B',program:'X'},{course:'C',program:'X'},{course:'A',program:'Y'}]
   assert.deepEqual(select(rows,{course:new Set(['a','b']),program:'x'}).selected,rows.slice(0,2))
 })
+
+test('date menus combine years and months across both periods',()=>{
+  const rows=prepare([
+    {start:'2024-01-01',result:'Completed',graduation:'2024-03-01'},
+    {start:'2025-02-01',result:'Completed',graduation:'2025-04-01'},
+    {start:'2025-02-01',result:'Completed',graduation:'2025-06-01'},
+    {start:'2023-01-01',result:'Completed',graduation:'2024-03-01'}
+  ])
+  const years=new Set(['2024','2025'])
+  assert.deepEqual(select(rows,{startYear:years,startMonth:new Set(['1','2']),
+    graduationYear:years,graduationMonth:new Set(['3','4'])}).selected,rows.slice(0,2))
+})
+test('combined populations include overlapping records once and outcomes require enrollment',()=>{
+  const rows=[{enrolled:true,graduated:true},{enrolled:true},{graduated:true},{}]
+  const population=new Set(['Enrolled','Graduated'])
+  assert.deepEqual(select(rows,{population}).selected,rows.slice(0,3))
+  const completion=new Set(['Completed','Other enrolled'])
+  assert.deepEqual(select(rows,{population,completion}).selected,rows.slice(0,2))
+})

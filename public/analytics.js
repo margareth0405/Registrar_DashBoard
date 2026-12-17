@@ -116,19 +116,21 @@ export function training(rows,base,unique){
     graduates:count(rows.filter(graduated),unique),finished,denominator,rate:percent(finished,denominator)}
 }
 export const filterFields=['mode','sex','status',...dynamic]
+function matches(selection,value){
+  return selection instanceof Set?selection.has(value):selection===value
+}
 export function select(rows,filters){
-  let base=rows.filter(r=>dateFilters.every(f=>!filters[f]||r[f]===String(filters[f])) &&
-    filterFields.every(f=>{
-      const value=filters[f]
-      return !value||(value instanceof Set?value.has(key(r[f])):key(r[f])===value)
-    }))
+  let base=rows.filter(r=>dateFilters.every(f=>!filters[f]||matches(filters[f],r[f])||Number.isInteger(filters[f])&&String(filters[f])===r[f]) &&
+    filterFields.every(f=>!filters[f]||matches(filters[f],key(r[f]))))
   if(filters.completion){
-    const finished=filters.method?new Set(base.filter(r=>r.enrolled&&r.graduated).map(r=>r.uli)):null
-    base=base.filter(r=>r.enrolled&&(filters.completion==='Completed'?r.graduated:
-      !r.graduated&&!finished?.has(r.uli)))
+    const completed=matches(filters.completion,'Completed')
+    const other=matches(filters.completion,'Other enrolled')
+    const finished=filters.method&&other?new Set(base.filter(r=>r.enrolled&&r.graduated).map(r=>r.uli)):null
+    base=base.filter(r=>r.enrolled&&(r.graduated?completed:other&&!finished?.has(r.uli)))
   }
-  const selected=filters.population==='Graduated'?base.filter(graduated):
-    filters.population==='Enrolled'?base.filter(enrolled):base
+  const selected=filters.population?base.filter(r=>
+    (enrolled(r)&&matches(filters.population,'Enrolled'))||
+    (graduated(r)&&matches(filters.population,'Graduated'))):base
   return {base,selected,aid:selected.filter(enrolled)}
 }
 export function distribution(rows,field,unique,defaults=[]){

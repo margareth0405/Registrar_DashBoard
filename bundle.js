@@ -20,7 +20,6 @@ const worker=[
 ].join('\n;\n')
 const app=[
   '(()=>{',analytics,
-  'const searchable=(()=>{',inline('public/search-filter.js'),'return searchable})()',
   'const workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}))',
   '(()=>{const liveToken='+JSON.stringify(liveToken),inline('public/app.js'),'})()','})()'
 ].join('\n;\n')

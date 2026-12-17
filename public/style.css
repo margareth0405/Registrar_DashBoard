@@ -179,23 +179,17 @@ nav button{text-align:center;padding:9px 6px}
   #last{font-size:12px}
 }
 .periods #filter-hint{margin:0 0 12px}
-.search-filter{position:relative;display:block;min-width:0}
-.search-filter:after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);position:absolute;right:14px;top:calc(50% - 6px);pointer-events:none}
-.search-filter input{padding:10px 32px 10px 11px;text-overflow:ellipsis;font-weight:500}
-.search-filter input::placeholder{color:var(--navy);opacity:1}
-.period-controls .search-filter input{background:var(--page)}
-.search-filter input:disabled{opacity:.65;cursor:not-allowed}
-.search-filter.selected input,.search-filter input[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
-#filter-options{position:fixed;z-index:20;background:var(--surface);border:1px solid var(--control);border-radius:10px;padding:5px;box-shadow:0 10px 30px #03162a33;overflow:auto;overscroll-behavior:contain;font-size:14px}
-#filter-options>div{padding:10px 11px;overflow-wrap:anywhere;border-radius:6px}
-#filter-options [role=option]{cursor:pointer}
-#filter-options [aria-selected=true]{font-weight:700;color:var(--accent)}
-#filter-options .highlight,#filter-options [role=option]:hover{background:var(--tint);color:var(--accent)}
-#filter-options [role=status]{color:var(--muted)}
-@media(max-width:680px){.search-filter input{font-size:16px;padding-right:26px}}
-.category-picker{width:min(100%,210px);font-size:13px;font-weight:600}
+.category-picker{min-width:0;width:min(100%,210px);font-size:13px;font-weight:600}
 .category-picker .month-panel{right:0;left:auto;width:100%;overflow-wrap:anywhere}
 .month-menu summary span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .month-menu summary::after,.month-panel input[type=checkbox]{flex:none}
 .month-panel input[type=search]{width:100%;height:auto;margin:5px 0;padding:8px}
 .month-panel label[hidden]{display:none}
+
+.month-menu summary{cursor:pointer}
+.month-menu[open]{z-index:6}
+.month-menu:last-child .month-panel{right:0;left:auto}
+.period-controls .month-menu:first-of-type .month-panel,.month-picker .month-menu:first-child .month-panel{left:0;right:auto}
+.month-panel input[type=radio]{flex:none}
+#filters .month-panel{width:max(100%,175px)}
+#filters .category-picker:first-child .month-panel{left:0;right:auto}

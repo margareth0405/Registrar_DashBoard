@@ -37,7 +37,7 @@ To restrict the source, first confirm the service account has individual Viewer 
 
 ## Dashboard
 
-Choose a month, a year, or both under Date started and Graduation date. A month alone matches that month across all years. Selecting both date groups requires both conditions on the same training record. A graduation period includes Completed records with valid graduation dates only. Undated completions count toward unfiltered totals. When a graduation period is selected, the dashboard hides the graduation rate because the selection contains graduates only.
+On Training, use the month and year menus in Starts by month and Graduations by month to filter all views. A month alone matches that month across all years. Selecting both date groups requires both conditions on the same training record. A graduation period includes Completed records with valid graduation dates only. Undated completions count toward unfiltered totals. When a graduation period is selected, the dashboard hides the graduation rate because the selection contains graduates only.
 
 On Training, select a slice in Starts by month or Graduations by month to filter all views. The monthly charts use dated records. In unique mode, a trainee with records in several months counts once in each of those months. Current view exports follow the same filters.
 

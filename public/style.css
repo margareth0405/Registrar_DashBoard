@@ -108,6 +108,7 @@ nav button{text-align:center;padding:9px 6px}
 .legend i{flex:none}
 #activeFilters:not(:empty){display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 #activeFilters button{font-size:13px;padding:6px 10px;overflow-wrap:anywhere;max-width:100%}
+#activeFilters button:last-child{margin-left:auto;font-weight:700}
 #activeFilters button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
 .plot{overflow:hidden;min-width:0}
 .plot canvas{max-width:100%}
@@ -119,19 +120,7 @@ nav button{text-align:center;padding:9px 6px}
 #exportDialog label{margin:16px 0}
 #exportDialog .buttons{justify-content:flex-end;margin-top:20px}
 #exportSource{overflow-wrap:anywhere}
-.periods{padding:17px 21px 12px}
-.period-controls, .period-controls fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-.period-controls fieldset{min-width:0;border:0;padding:0;margin:0;gap:10px;grid-template-columns:1.35fr 1fr}
-.period-controls legend{padding:0;margin-bottom:7px;font-size:14px;font-weight:650}
-.period-controls legend:before{content:"";display:inline-block;background:var(--accent);width:4px;height:13px;margin-right:8px;border-radius:3px;vertical-align:-1px}
-#graduationPeriod legend:before{background:#13a197}
-.period-controls label{min-width:0}
-.period-controls select{font-weight:500;padding:9px 10px;background-color:var(--page)}
-.period-controls select:disabled{opacity:.65}
-.period-controls select:has(option:checked:not([value=""])){border-color:var(--accent);color:var(--accent)}
 #dateNote{margin-top:12px}
-.filter-footer{display:flex;justify-content:flex-end;margin-top:10px}
-.filter-footer>button{background:var(--tint);color:var(--accent);padding:6px 13px;font-size:13px}
 .view-settings,.chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 #filters{grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,390px);margin:0}
 #filters label,.chart-heading label{min-width:0}
@@ -169,8 +158,7 @@ nav button{text-align:center;padding:9px 6px}
   .chart-body .plot{height:190px}
 }
 @media(max-width:680px){
-  .period-controls{grid-template-columns:1fr;gap:14px}
-  .periods,.card{padding:13px}
+  .card{padding:13px}
   .card small{font-size:12px}
 }
 @media(max-width:540px){
@@ -178,7 +166,6 @@ nav button{text-align:center;padding:9px 6px}
   #state{justify-self:start}
   #last{font-size:12px}
 }
-.periods #filter-hint{margin:0 0 12px}
 .category-picker{min-width:0;width:min(100%,210px);font-size:13px;font-weight:600}
 .category-picker .month-panel{right:0;left:auto;width:100%;overflow-wrap:anywhere}
 .month-menu summary span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -189,7 +176,7 @@ nav button{text-align:center;padding:9px 6px}
 .month-menu summary{cursor:pointer}
 .month-menu[open]{z-index:6}
 .month-menu:last-child .month-panel{right:0;left:auto}
-.period-controls .month-menu:first-of-type .month-panel,.month-picker .month-menu:first-child .month-panel{left:0;right:auto}
+.month-picker .month-menu:first-child .month-panel{left:0;right:auto}
 .month-panel input[type=radio]{flex:none}
 #filters .month-panel{width:max(100%,175px)}
 #filters .category-picker:first-child .month-panel{left:0;right:auto}

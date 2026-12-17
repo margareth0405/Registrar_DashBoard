@@ -29,8 +29,6 @@ for(const [index,name] of pages.entries()){
   $('nav').append(tab)
 }
 const reset=node('button','Reset filters')
-const shownMonths={start:new Set(),graduation:new Set()}
-const shownYears={start:new Set(),graduation:new Set()}
 // Keep the exact source chart when several charts share a filter.
 const chartOrder=new Map()
 function rememberChart(field,title,active){
@@ -50,11 +48,11 @@ function arrangeCharts(reveal){
     const note=node('div','','filter-note')
     note.append(node('strong','Filtered'))
     const period=card.dataset.period
-    const source=period?period+'Month':field
-    const values=selectedValues(filters[source])
-    if(period)for(const month of shownMonths[period])values.add(month)
-    const names=choicesByField[source].choices.filter(o=>values.has(o.value)).map(o=>o.text)
-    if(period)names.push(...shownYears[period])
+    const sources=period?[period+'Month',period+'Year'].filter(key=>filters[key]):[field]
+    const names=sources.flatMap(source=>{
+      const values=selectedValues(filters[source])
+      return choicesByField[source].choices.filter(o=>values.has(o.value)).map(o=>o.text)
+    })
     const detail=node('span',names.slice(0,3).join(', ')+(names.length>3?' +'+(names.length-3)+' more':''))
     detail.title=names.join(', ')
     note.append(detail)
@@ -69,19 +67,12 @@ function arrangeCharts(reveal){
       }
       note.append(button)
     }
-    if(!period||chartOrder.has(source)){
-      addRemove(period?'Remove month filter':'Remove filter',()=>{
+    for(const source of sources){
+      const label=source.endsWith('Month')?'Remove month filter':source.endsWith('Year')?'Remove year filter':'Remove filter'
+      addRemove(label,()=>{
         filters[source]=''
         chartOrder.delete(source)
       })
-    }
-    if(period){
-      for(const [selection,label] of [[shownMonths[period],'Clear chart months'],[shownYears[period],'Clear chart years']]){
-        if(selection.size)addRemove(label,()=>{
-          selection.clear()
-          if(!shownMonths[period].size&&!shownYears[period].size)chartOrder.delete(period)
-        })
-      }
     }
     card.prepend(note)
   }
@@ -105,16 +96,13 @@ function arrangeCharts(reveal){
 }
 function clearFilters(){
   chartOrder.clear()
-  for(const selection of Object.values(shownYears))selection.clear()
   for(const field in filters) filters[field]=''
-  for(const selection of Object.values(shownMonths))selection.clear()
 }
 reset.onclick=()=>{
   clearFilters()
   options()
   render()
 }
-$('.filter-footer').append(reset)
 function selectedValues(value){
   return new Set(value instanceof Set?value:value?[value]:[])
 }
@@ -191,6 +179,7 @@ function showFilters(){
     chip.onclick=()=>applyFilter(field,value)
     active.append(chip)
   }
+  if(active.childElementCount)active.append(reset)
 }
 function filterMenu(field,id=field,title){
   const {allText,choices}=choicesByField[field]
@@ -332,38 +321,17 @@ function choiceMenu(id,title,allText,choices,selection,commit,plural='selected',
 function monthRing(grid,list,period,title){
   const field=period+'Month'
   const yearField=period+'Year'
-  const years=[...new Set(list.map(row=>row[yearField]).filter(Boolean))].sort().reverse()
-  if(!years.length)return
-  const chosenYears=shownYears[period]
-  const records=chosenYears.size?list.filter(row=>chosenYears.has(row[yearField])):list
-  const {items,overlap}=distribution(records,field,unique)
+  const {items,overlap}=distribution(list,field,unique)
+  if(!items.length)return
   items.sort((a,b)=>Number(a.label)-Number(b.label))
-  const heading=title
-  const selection=shownMonths[period]
-  const visible=items.filter(item=>!selection.size||selection.has(item.label))
-  if(visible.length){
-    ring(grid,heading,visible.map(item=>({...item,value:item.label,colorIndex:Number(item.label)-1,label:months[Number(item.label)-1]})),
-      item=>applyFilter(field,item.value,title),undefined,overlap?'memberships':unit)
-    if(overlap)grid.lastElementChild.append(node('p','Each trainee counts once per month.'))
-  }else{
-    const empty=node('article','','box')
-    const header=node('div','','chart-heading')
-    header.append(node('h2',heading))
-    empty.append(header,node('p','No records for this selection. Try another month or year.'))
-    grid.append(empty)
-  }
-  grid.lastElementChild.dataset.chart=title
+  ring(grid,title,items.map(item=>({...item,value:item.label,colorIndex:Number(item.label)-1,label:months[Number(item.label)-1]})),
+    item=>applyFilter(field,item.value,title),undefined,overlap?'memberships':unit)
+  if(overlap)grid.lastElementChild.append(node('p','Each trainee counts once per month.'))
   grid.lastElementChild.dataset.period=period
-  const rememberPeriod=()=>rememberChart(period,title,selection.size||chosenYears.size)
   const picker=node('div','','month-picker')
   picker.setAttribute('role','group')
-  picker.setAttribute('aria-label',title+' — months to show')
-  const choices=months.map((text,i)=>({text,value:String(i+1)}))
-    .filter(o=>selection.has(o.value)||items.some(item=>item.label===o.value))
-  const menu=choiceMenu(period+'-months',title,'All months',choices,selection,rememberPeriod,'months')
-  const yearChoices=[...new Set([...years,...chosenYears])].sort().reverse().map(value=>({value,text:value}))
-  const yearMenu=choiceMenu(period+'-chart-year',title+' year','All years',yearChoices,chosenYears,rememberPeriod,'years')
-  picker.append(menu,yearMenu)
+  picker.setAttribute('aria-label',title+' - filter all views')
+  picker.append(filterMenu(field,period+'-months',title),filterMenu(yearField,period+'-chart-year',title))
   grid.lastElementChild.querySelector('.chart-heading').append(picker)
 }
 function trainingView(selected,base){
@@ -479,10 +447,6 @@ function render(reveal){
     b.classList.toggle('active',i===page)
     b.setAttribute('aria-pressed',String(i===page))
   })
-  for(const period of ['start','graduation']){
-    const group=$('#'+period+'Period')
-    group.replaceChildren(group.querySelector('legend'),filterMenu(period+'Month'),filterMenu(period+'Year'))
-  }
   $('#filters').replaceChildren(filterMenu('population'),filterMenu('method'))
   exportButton.disabled=!rows.length
   exportView=[]

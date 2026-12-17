@@ -201,4 +201,7 @@ nav button{text-align:center;padding:9px 6px}
 }
 .filter-note{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:13px;font-weight:600;color:var(--accent)}
 .filter-note strong{padding:3px 10px;border-radius:20px;background:var(--accent);color:var(--surface)}
-.filter-note span{overflow-wrap:anywhere}
+.filter-note{flex-wrap:wrap}
+.filter-note span{overflow-wrap:anywhere;flex:1 1 95px}
+.filter-note .remove-filter{padding:5px 10px;font-size:13px;background:var(--surface);color:var(--accent);border:1px solid currentColor}
+.filter-note .remove-filter:hover{background:var(--accent);color:var(--surface)}

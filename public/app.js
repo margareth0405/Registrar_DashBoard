@@ -58,6 +58,31 @@ function arrangeCharts(reveal){
     const detail=node('span',names.slice(0,3).join(', ')+(names.length>3?' +'+(names.length-3)+' more':''))
     detail.title=names.join(', ')
     note.append(detail)
+    function addRemove(label,clear){
+      const button=node('button',label,'remove-filter')
+      button.setAttribute('aria-label',label+' for '+card.dataset.chart)
+      button.onclick=()=>{
+        clear()
+        render()
+        const restored=[...content.querySelectorAll('article')].find(el=>el.dataset.chart===card.dataset.chart)
+        restored?.querySelector('summary')?.focus({preventScroll:true})
+      }
+      note.append(button)
+    }
+    if(!period||chartOrder.has(source)){
+      addRemove(period?'Remove month filter':'Remove filter',()=>{
+        filters[source]=''
+        chartOrder.delete(source)
+      })
+    }
+    if(period){
+      for(const [selection,label] of [[shownMonths[period],'Clear chart months'],[shownYears[period],'Clear chart years']]){
+        if(selection.size)addRemove(label,()=>{
+          selection.clear()
+          if(!shownMonths[period].size&&!shownYears[period].size)chartOrder.delete(period)
+        })
+      }
+    }
     card.prepend(note)
   }
   if(!promoted.length){

@@ -1,4 +1,4 @@
-import {fields,parseRows} from './public/analytics.js'
+import {fields,parseRows,isCatalog,withCatalog} from './public/analytics.js'
 
 // Formatted text retains zero-padded ULIs. Google date cells use a serial day
 // independent of the displayed date format and the server time zone.
@@ -20,12 +20,12 @@ export function readWorksheets(data){
     const values=(sheet.data?.[0]?.rowData||[]).map(row=>(row.values||[]).map(cellText))
     const parsed=parseRows(values)
     const unavailable=new Set([...parsed.missing,...parsed.ambiguous])
-    if(![fields.uli,fields.start,fields.result].some(field=>!unavailable.has(field))){
+    if(!isCatalog(parsed)&&![fields.uli,fields.start,fields.result].some(field=>!unavailable.has(field))){
       skipped.push(title)
       continue
     }
     sheets.push({id:String(sheetId),name:title,...parsed})
   }
   if(!sheets.length)throw Error("No compatible sheets")
-  return {sheets,skipped}
+  return {sheets:withCatalog(sheets),skipped}
 }

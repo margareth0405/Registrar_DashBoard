@@ -13,6 +13,56 @@ export const statuses = ['Scholar','Non Scholar']
 export const sexes = ['Female','Male']
 export const clean = v => String(v ?? '').trim().replace(/\s+/g,' ')
 export const key = v => clean(v).toLowerCase()
+export const qualifications=[
+  'Automotive Servicing NC I',
+  'Automotive Servicing NC III',
+  'Basic Construction Painting',
+  'Basic Electrical Training',
+  'Basic Solar Lighting and Charging System (Off-Grid)',
+  'Bread and Pastry Production NC II',
+  'Bread Making',
+  'Construction Painting NC II',
+  'Defensive Driving',
+  'Diagnose and Repair Engine Mechanical System',
+  'Driving NC II',
+  'Electrical Installation and Maintenance NC II',
+  'Electrical Installation and Maintenance NC III',
+  'Electro-Mechanical Technology',
+  'Electronic Products Assembly and Servicing NC II',
+  'Install Motor Control System',
+  'Meat Processing',
+  'Mechatronics Servicing NC II',
+  'Organic Agriculture Production NC II',
+  'Pipefitting (Metallic) NC II',
+  'Preventive Vehicle Maintenance',
+  'PV Systems Installation NC II',
+  'Shielded Metal Arc Welding (SMAW) NC I',
+  'Shielded Metal Arc Welding (SMAW) NC II',
+  'Table Skirting'
+]
+const qualificationNames=new Map(qualifications.map(title=>[key(title),title]))
+export function isCatalog(sheet){
+  return !sheet.ambiguous.length&&sheet.missing.length===Object.keys(fields).length-1&&!sheet.missing.includes(fields.course)
+}
+// A single title column describes offerings, not attendance.
+export function withCatalog(sheets){
+  const catalogs=sheets.filter(isCatalog)
+  if(!catalogs.length)return sheets
+  const catalog=[...new Set(catalogs.flatMap(sheet=>sheet.rows.map(row=>row.course)).filter(Boolean))]
+  const records=sheets.filter(sheet=>!isCatalog(sheet))
+  if(!records.length)return [{...catalogs[0],rows:[],catalog}]
+  return records.map(sheet=>({...sheet,catalog}))
+}
+export function programTable(rows,catalog,unique){
+  const titles=new Map(qualificationNames)
+  for(const title of catalog)if(!titles.has(key(title)))titles.set(key(title),title)
+  const counts=new Map()
+  for(const {label,n} of distribution(rows,'course',unique).items){
+    if(!titles.has(key(label)))titles.set(key(label),label)
+    counts.set(key(label),n)
+  }
+  return [...titles].map(([value,title])=>({title,n:counts.get(value)||0})).sort((a,b)=>a.title.localeCompare(b.title))
+}
 const headerKey = v => key(v).replace(/[^a-z0-9]/g,'')
 const aliases = {
   uli:['Unique Learner Identifier','ULI (Unique Learner Identifier)'],
@@ -94,6 +144,7 @@ export function prepare(rows){
     }
     for(const field of dynamic){
       const code=key(source[field])
+      if(field==='course'&&qualificationNames.has(code)){r.course=qualificationNames.get(code);continue}
       const id=field+':'+code
       if(!labels.has(id)) labels.set(id,field==='program' && ['step','twsp','pesfa'].includes(code)?code.toUpperCase():source[field])
       r[field]=labels.get(id)
@@ -180,5 +231,5 @@ export function worksheetViews(sheets){
     else if(absent.length)partial.push(label)
   }
   return [...sheets,{id:'all',name:'All worksheets ('+sheets.length+')',
-    rows:sheets.flatMap(s=>s.rows),missing,partial,ambiguous:[]}]
+    catalog:sheets[0].catalog,rows:sheets.flatMap(s=>s.rows),missing,partial,ambiguous:[]}]
 }

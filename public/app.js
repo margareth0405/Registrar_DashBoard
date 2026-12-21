@@ -1,4 +1,4 @@
-import {worksheetViews,months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
+import {programTable,worksheetViews,months,dateFilters,fields,prepare,select,filterFields,modes,sexes,statuses,key,count,percent,training,
   distribution,scholar,programRows,enrolled,graduated} from './analytics.js'
 
 const $=selector=>document.querySelector(selector)
@@ -8,10 +8,10 @@ function node(tag,text='',className=''){
   el.className=className
   return el
 }
-const pages=['Overview','Training','Scholarships','Trainee Profiles']
+const pages=['Overview','Training','Scholarships','Trainee Profiles','Programs']
 const content=$('#content')
 let page=0, rows=[], charts=[], unavailable=new Set(), unique=false, unit=''
-let previous,locked=false
+let previous,locked=false,catalog=[],programSearch=''
 const filters={population:'',method:'',completion:'',...Object.fromEntries([...dateFilters,...filterFields].map(f=>[f,'']))}
 const fixed={
   completion:['All outcomes','Completed','Other enrolled'],
@@ -437,6 +437,43 @@ download.onclick=()=>{
     exportWorker.postMessage({action:'export',format,records,columns:exportSnapshot.columns})
   }catch{fail()}
 }
+function showPrograms(selected){
+  const hasCounts=rows.length&&available('course')&&(!unique||available('uli'))
+  const items=programTable(selected,[...catalog,...choicesByField.course.choices.map(o=>o.text)],unique)
+  const panel=node('section','','box program-list')
+  const heading=node('div','','chart-heading')
+  heading.append(node('h2','Qualifications and programs'))
+  if(rows.length&&available('course'))heading.append(filterMenu('course','course','Course distribution'))
+  const search=node('input')
+  search.type='search'
+  search.placeholder='Search program titles'
+  search.setAttribute('aria-label',search.placeholder)
+  search.value=programSearch
+  const status=node('p')
+  status.setAttribute('role','status')
+  const table=node('table')
+  const head=table.createTHead().insertRow()
+  head.append(node('th',fields.course))
+  if(hasCounts)head.append(node('th',unique?'Unique trainees':'Training records'))
+  const body=table.createTBody()
+  for(const item of items){
+    const row=body.insertRow()
+    row.insertCell().textContent=item.title
+    if(hasCounts)row.insertCell().textContent=item.n.toLocaleString('en-US')
+  }
+  search.oninput=()=>{
+    programSearch=search.value
+    let visible=0
+    for(const row of body.rows){
+      row.hidden=!key(row.cells[0].textContent).includes(key(programSearch))
+      if(!row.hidden)visible++
+    }
+    status.textContent=visible+' of '+items.length+' programs'+(hasCounts?' | Counts reflect active filters.':' | Catalog only')
+  }
+  search.oninput()
+  panel.append(heading,search,status,table)
+  content.append(panel)
+}
 function render(reveal){
   if(locked)return
   charts.forEach(c=>c.destroy())
@@ -447,6 +484,7 @@ function render(reveal){
     b.classList.toggle('active',i===page)
     b.setAttribute('aria-pressed',String(i===page))
   })
+  $('#filters').hidden=!rows.length
   $('#filters').replaceChildren(filterMenu('population'),filterMenu('method'))
   exportButton.disabled=!rows.length
   exportView=[]
@@ -458,7 +496,13 @@ function render(reveal){
   note.textContent=notices.join(' ')
   note.hidden=!notices.length
   showFilters()
-  if(previous===undefined){
+  if(!rows.length&&page===4){
+    $('#scope').textContent=''
+    showPrograms([])
+    return
+  }
+  if(previous===undefined||(!rows.length&&catalog.length)){
+    $('#scope').textContent=''
     content.textContent='Select Import to open an Excel or CSV file. Records stay in this browser tab.'
     return
   }
@@ -471,6 +515,11 @@ function render(reveal){
   $('#scope').textContent=count(exportView,unique)+' '+unit+
     (page===2?(hasEnrollment?' \u00b7 Enrolled only':' \u00b7 All selected applicants'):'')+
     ' \u00b7 Select a slice or label to filter.'
+  if(page===4){
+    $('#scope').textContent=count(selected,unique)+' '+unit
+    showPrograms(selected)
+    return
+  }
   if(selected.length){
     if(page<=1)trainingView(selected,base)
     if(page===2)scholarships(scholarshipRows,hasEnrollment)
@@ -493,7 +542,9 @@ function render(reveal){
 const picker=$('#file'), importButton=$('#import'), worksheet=$('#worksheet')
 let localSheets=null,worker=null
 function display(data,resetFilters=false){
-  if(resetFilters)clearFilters()
+  if(resetFilters){clearFilters();programSearch=''}
+  catalog=data.catalog||[]
+  if(resetFilters&&catalog.length&&!data.rows.length)page=4
   unavailable=new Set([...data.missing,...data.ambiguous])
   rows=prepare(data.rows)
   options()
@@ -504,6 +555,7 @@ function showSheet(){
   previous=live?'google':'local'
   display(sheet,true)
   if(live){showSync();return}
+  if(!rows.length&&catalog.length){$('#last').textContent='Program catalog loaded';return}
   $('#last').textContent=sheet.rows.length+(sheet.rows.length===1?' record':' records')+' loaded in this tab. Reloading clears the file.'
 }
 worksheet.onchange=showSheet

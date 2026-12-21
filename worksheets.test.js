@@ -24,3 +24,11 @@ test('new tabs combine reordered headers and preserve repeat training records',(
   assert.ok(all.partial.includes(fields.sex))
   assert.ok(all.missing.includes(fields.start))
 })
+
+test('Google Sheets program lists stay separate from roster totals',()=>{
+  const programs=tab(4,'Programs',[['Qualification/Program Title'],['Driving NC II'],['New qualification']])
+  const {sheets}=readWorksheets({sheets:[programs,first]})
+  assert.equal(sheets.length,1)
+  assert.deepEqual(sheets[0].catalog,['Driving NC II','New qualification'])
+  assert.equal(sheets[0].rows.length,1)
+})

@@ -112,3 +112,9 @@ Select **Export** beside **Import**. Choose the current view or every record in 
 | Totals look wrong | Check the selected worksheet, active filters, repeated rows, missing ULIs and date formats. |
 
 After changing the code, run `npm test` to check imports, worksheet handling and analytics.
+
+## Programs
+
+Open Programs to browse the 25 qualifications in Programs.xlsx, even before importing records. Search narrows the visible titles only. Use the Course menu to filter dashboard records and current-view exports. Counts use the selected counting method and filters.
+
+A worksheet whose only recognized column is Qualification/Program Title (or Course, Program Title or Qualification) adds catalog entries without adding trainee records. Include ULI or another recognized roster field for training records. Additional program titles are preserved. Case and extra spaces are normalized for matching, and NC levels stay separate.

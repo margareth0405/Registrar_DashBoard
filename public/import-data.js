@@ -1,4 +1,4 @@
-﻿import {parseRows,fields} from './analytics.js'
+﻿import {parseRows,fields,withCatalog} from './analytics.js'
 
 function roster(values){
   // Allow a report title or blank lines before the actual header.
@@ -60,7 +60,7 @@ export function readFileData(name,buffer,parser){
     }
   }else throw Error('Choose an Excel workbook (.xlsx, .xls, .xlsm) or a CSV file.')
   if(!sheets.length)throw Error('No trainee data found. Include column headings such as ULI, Sex or Training Status and at least one data row.')
-  return sheets
+  return withCatalog(sheets)
 }
 
 export function exportRecords(format,records,columns,parser){
